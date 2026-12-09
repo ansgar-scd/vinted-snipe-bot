@@ -1,9 +1,22 @@
 """Tests for config loading and SQLite storage deduplication/caching."""
 
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
-from vinted_snipe.config import load_config
+from vinted_snipe.config import ScheduleConfig, load_config
+from vinted_snipe.main import is_within_active_window
 from vinted_snipe.storage import SnipeStorage
+
+
+def test_active_window_schedule():
+    sched = ScheduleConfig(timezone="Europe/Berlin", active_start_hour=12, active_end_hour=22)
+    tz = ZoneInfo("Europe/Berlin")
+    assert is_within_active_window(sched, datetime(2026, 12, 9, 11, 59, tzinfo=tz)) is False
+    assert is_within_active_window(sched, datetime(2026, 12, 9, 12, 0, tzinfo=tz)) is True
+    assert is_within_active_window(sched, datetime(2026, 12, 9, 21, 59, tzinfo=tz)) is True
+    assert is_within_active_window(sched, datetime(2026, 12, 9, 22, 0, tzinfo=tz)) is False
+    assert is_within_active_window(ScheduleConfig(), datetime(2026, 12, 9, 3, 0, tzinfo=tz)) is True
 
 
 def test_load_default_config_yaml():

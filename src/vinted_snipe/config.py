@@ -84,6 +84,12 @@ class StorageConfig(BaseModel):
     sqlite_path: str = "data/vinted_snipe.db"
 
 
+class ScheduleConfig(BaseModel):
+    timezone: str = "Europe/Berlin"
+    active_start_hour: int | None = None
+    active_end_hour: int | None = None
+
+
 class SecretsConfig(BaseModel):
     nvidia_api_key: str = ""
     nvidia_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
@@ -102,6 +108,7 @@ class AppConfig(BaseModel):
     pricing: PricingConfig = Field(default_factory=PricingConfig)
     ai: AIConfig = Field(default_factory=AIConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
+    schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
     secrets: SecretsConfig = Field(default_factory=SecretsConfig)
 
 

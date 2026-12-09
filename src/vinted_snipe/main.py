@@ -9,9 +9,11 @@ import signal
 import sys
 import time
 from dataclasses import dataclass
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from vinted_snipe.ai_analyzer import NvidiaVLAnalyzer
-from vinted_snipe.config import AppConfig, load_config
+from vinted_snipe.config import AppConfig, ScheduleConfig, load_config
 from vinted_snipe.local_filter import LocalFilter
 from vinted_snipe.models import SnipeAlert
 from vinted_snipe.storage import SnipeStorage
@@ -242,6 +244,21 @@ class SnipePipeline:
         return stats
 
 
+def is_within_active_window(schedule: ScheduleConfig, now: datetime | None = None) -> bool:
+    """Return True if current local time is inside [active_start_hour, active_end_hour)."""
+    if schedule.active_start_hour is None or schedule.active_end_hour is None:
+        return True
+    tz = ZoneInfo(schedule.timezone)
+    current = now.astimezone(tz) if now is not None else datetime.now(tz)
+    start = schedule.active_start_hour % 24
+    end = schedule.active_end_hour % 24
+    if start == end:
+        return True
+    if start < end:
+        return start <= current.hour < end
+    return current.hour >= start or current.hour < end
+
+
 def _configure_logging(level: str) -> None:
     logging.basicConfig(
         level=getattr(logging, level.upper(), logging.INFO),
@@ -311,16 +328,39 @@ def cli(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, _handle_signal)
 
     logger.info(
-        "Starting Vinted Snipe Bot (domain=.%s, catalog_ids=%s, brands=%d, max_price=%.0f EUR, seen=%d)",
+        "Starting Vinted Snipe Bot (domain=.%s, catalog_ids=%s, brands=%d, max_price=%.0f EUR, seen=%d, window=%s-%s %s)",
         config.vinted.domain,
         config.vinted.catalog_ids,
         len(config.filters.brand_ids),
         config.filters.max_price_eur,
         storage.count_seen(),
+        config.schedule.active_start_hour,
+        config.schedule.active_end_hour,
+        config.schedule.timezone,
     )
 
+    was_paused = False
     try:
         while not stop_requested:
+            if not args.once and not args.seed_only and not is_within_active_window(config.schedule):
+                if not was_paused:
+                    logger.info(
+                        "Outside active window (%02d:00-%02d:00 %s) — pausing until next active window.",
+                        config.schedule.active_start_hour,
+                        config.schedule.active_end_hour,
+                        config.schedule.timezone,
+                    )
+                    was_paused = True
+                for _ in range(30):
+                    if stop_requested:
+                        break
+                    time.sleep(1.0)
+                continue
+
+            if was_paused:
+                logger.info("Entered active window — resuming polling.")
+                was_paused = False
+
             try:
                 stats = pipeline.run_cycle()
                 logger.info(

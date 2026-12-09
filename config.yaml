@@ -38,7 +38,6 @@ filters:
     - 6218450
     - 4471
     - 95256
-    - 161
     - 17919
     - 1501
     - 231172
@@ -199,3 +198,9 @@ ai:
 
 storage:
   sqlite_path: "data/vinted_snipe.db"
+
+schedule:
+  # Aktives Zeitfenster (24h-Format, 12 bis 22 Uhr = 12:00 bis 21:59 aktiv; ab 22:00 Pause)
+  timezone: "Europe/Berlin"
+  active_start_hour: 12
+  active_end_hour: 22
