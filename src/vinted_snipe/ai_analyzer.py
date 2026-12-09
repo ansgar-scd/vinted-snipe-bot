@@ -135,6 +135,7 @@ class NvidiaVLAnalyzer:
             temperature=0.2,
             top_p=0.9,
             max_tokens=max_tokens,
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
         msg_content = response.choices[0].message.content
         if isinstance(msg_content, list):
