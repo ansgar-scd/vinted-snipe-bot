@@ -36,3 +36,20 @@ def test_backoff_respects_retry_after_and_cap():
 
     capped = client.compute_backoff_seconds(retry_after_header="999")
     assert capped == 120.0
+
+
+def test_fetch_newest_catalog_items_passes_size_ids():
+    client = VintedClient(VintedConfig(catalog_ids=[257], size_ids=[208, 209, 1639]))
+    captured: dict = {}
+
+    def _fake_request(path, params=None, max_retries=3):
+        captured["path"] = path
+        captured["params"] = params
+        return {"items": []}
+
+    client._request_json = _fake_request  # type: ignore[method-assign]
+    client.fetch_newest_catalog_items(page=1)
+    assert captured["path"] == "/api/v2/catalog/items"
+    assert captured["params"]["catalog_ids"] == "257"
+    assert captured["params"]["size_ids"] == "208,209,1639"
+    assert captured["params"]["order"] == "newest_first"

@@ -152,6 +152,8 @@ class VintedClient:
             "per_page": self.config.per_page,
             "page": page,
         }
+        if self.config.size_ids:
+            params["size_ids"] = ",".join(str(sid) for sid in self.config.size_ids)
         payload = self._request_json("/api/v2/catalog/items", params=params)
         raw_items = payload.get("items") or []
         items: list[VintedItem] = []

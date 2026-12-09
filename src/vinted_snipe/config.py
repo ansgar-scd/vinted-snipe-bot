@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 class VintedConfig(BaseModel):
     domain: str = "de"
     catalog_ids: list[int] = Field(default_factory=lambda: [257])
+    size_ids: list[int] = Field(default_factory=list)
     per_page: int = 96
     poll_interval_seconds: int = 60
     poll_jitter_seconds: int = 25

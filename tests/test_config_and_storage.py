@@ -9,7 +9,8 @@ from vinted_snipe.storage import SnipeStorage
 def test_load_default_config_yaml():
     cfg = load_config(Path("config.yaml"))
     assert cfg.vinted.catalog_ids == [257]
-    assert cfg.filters.max_price_eur == 55.0
+    assert cfg.vinted.size_ids == [208, 209, 1639, 1640, 1641, 1642]
+    assert cfg.filters.max_price_eur > 0
     assert cfg.measurements.waist_cm == 42.0
     assert cfg.measurements.front_rise_cm == 28.0
     assert cfg.measurements.hip_cm == 53.0

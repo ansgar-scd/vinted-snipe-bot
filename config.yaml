@@ -5,6 +5,8 @@ vinted:
   domain: "de"
   # 257 = Herren -> Kleidung -> Jeans (zentraler Katalog-Stream)
   catalog_ids: [257]
+  # Vinted size_ids direkt serverseitig im zentralen Poll filtern (leer = alle Groessen)
+  size_ids: [208, 209, 1639, 1640, 1641, 1642]
   # Anzahl Inserate pro zentralem Poll (max. 96)
   per_page: 96
   # Basis-Abfrageintervall in Sekunden + zufaelliger Jitter (Anti-Block)
@@ -24,25 +26,47 @@ vinted:
 
 filters:
   # Liste deiner Vinted brand_ids (leer lassen = alle Marken durchlassen, zum Testen).
-  # Beispiel-IDs (bitte in Vinted-URL ?brand_ids[]=... verifizieren & anpassen):
-  #   10 = Levi's, 45 = Diesel, 11432 = True Religion, 148 = G-Star RAW,
-  #   160 = Carhartt, 129 = Dickies, 189 = Evisu, 11702 = Affliction,
-  #   29404 = Rock Revival, 304 = Replay, 232 = Wrangler, 88 = Lee
   brand_ids:
-    - 10      # Levi's
-    - 45      # Diesel
-    - 148     # G-Star RAW
-    - 160     # Carhartt
-    - 129     # Dickies
-    - 304     # Replay
-    - 189     # Evisu
-    - 11432   # True Religion
+    - 284777
+    - 11521
+    - 2635
+    - 2782756
+    - 251
+    - 1912379
+    - 2391194
+    - 6096744
+    - 6218450
+    - 4471
+    - 95256
+    - 161
+    - 17919
+    - 1501
+    - 231172
+    - 15985
+    - 54183
+    - 5815
+    - 1141
+    - 179520
+    - 28903
+    - 102502
+    - 314309
+    - 259
+    - 820236
+    - 419425
+    - 826426
+    - 5151
+    - 67850
+    - 14101
+    - 10249
+    - 2828495
+    - 184282
+
 
   # Optional: zusaetzliche Marken-Namen (case-insensitive), falls brand_id nicht gesetzt
   brand_names: []
 
   # Maximalpreis in EUR (ohne Kaeuferschutz/Versand)
-  max_price_eur: 55.0
+  max_price_eur: 45.0
   min_price_eur: 5.0
 
   # Erlaubte Zustaende (Vinted status_id & normalisierte Labels):
@@ -139,7 +163,7 @@ filters:
     - "inspired"
 
   # Optionale einfache Reseller-Heuristik vor KI-Check (0 = deaktiviert)
-  max_seller_item_count: 150
+  max_seller_item_count: 50
 
 measurements:
   # Deine Wunschmasse in cm (einfach gemessen, ausser Laengen)
@@ -168,7 +192,7 @@ ai:
   # Maximale Anzahl KI-Analysen pro Poll-Zyklus (Schutz vor Free-Tier-Spikes)
   max_ai_calls_per_cycle: 8
   # Wie lange markenspezifische Fake-Check-Infos aus Tavily lokal gecacht werden (Tage)
-  brand_fake_cache_days: 30
+  brand_fake_cache_days: 365
 
 storage:
   sqlite_path: "data/vinted_snipe.db"
