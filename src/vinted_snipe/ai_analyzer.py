@@ -108,7 +108,11 @@ class NvidiaVLAnalyzer:
         prompt = self._build_final_prompt(item, precheck, research)
         raw_text = self._call_vision_model(prompt=prompt, image_urls=self._select_images(item), max_tokens=1400)
         data = extract_json_object(raw_text)
-        return FinalEvaluationResult.model_validate(data)
+        result = FinalEvaluationResult.model_validate(data)
+        if result.suggested_lowball_eur >= item.price_eur:
+            clamped = max(1.0, round(item.price_eur * 0.8))
+            result = result.model_copy(update={"suggested_lowball_eur": float(clamped)})
+        return result
 
     def _select_images(self, item: VintedItem) -> list[str]:
         limit = max(1, self.config.ai.max_images_per_item)
