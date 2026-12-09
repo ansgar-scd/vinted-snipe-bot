@@ -55,6 +55,9 @@ class LocalFilter:
                 reason=f"condition_rejected:id={item.status_id},label={item.status_label}",
             )
 
+        if item.seller_is_business:
+            return LocalFilterResult(passed=False, reason="seller_is_business")
+
         if (
             self.config.max_seller_item_count > 0
             and item.seller_item_count is not None
@@ -73,6 +76,9 @@ class LocalFilter:
 
     def evaluate_enriched(self, item: VintedItem) -> LocalFilterResult:
         """Re-check description blacklist, condition, and seller volume after fetching full item details."""
+        if item.seller_is_business:
+            return LocalFilterResult(passed=False, reason="seller_is_business")
+
         if (
             self.config.max_seller_item_count > 0
             and item.seller_item_count is not None
@@ -98,9 +104,15 @@ class LocalFilter:
     def _matches_brand(self, item: VintedItem) -> bool:
         if not self._brand_id_set and not self._brand_name_set:
             return True
-        if item.brand_id is not None and item.brand_id in self._brand_id_set:
-            return True
-        return bool(item.brand_title and item.brand_title.strip().lower() in self._brand_name_set)
+        if item.brand_id is not None:
+            return item.brand_id in self._brand_id_set or (
+                bool(item.brand_title) and item.brand_title.strip().lower() in self._brand_name_set
+            )
+        if self._brand_name_set and item.brand_title:
+            return item.brand_title.strip().lower() in self._brand_name_set
+        # When Vinted's SSR catalog card omits numeric brand_id (already server-filtered by brand_ids[]),
+        # allow it through and verify exact brand_id after item detail enrichment.
+        return True
 
     def _matches_condition(self, item: VintedItem) -> bool:
         if not self._allowed_status_ids and not self._allowed_status_labels:

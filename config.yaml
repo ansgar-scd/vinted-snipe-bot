@@ -14,8 +14,8 @@ vinted:
   poll_jitter_seconds: 25
   # Nach wie vielen Requests oder Minuten die Session/Cookies erneuert werden
   session_max_age_minutes: 35
-  # TLS-Impersonation fuer curl_cffi
-  impersonate: "chrome131"
+  # TLS-Impersonation fuer curl_cffi ("chrome" nutzt stets das aktuellste Chrome-Profil)
+  impersonate: "chrome"
   # Maximale Backoff-Zeit bei 401/403/429 in Sekunden
   max_backoff_seconds: 600
   # Detail-Abruf fuer vollstaendige Beschreibung & alle Fotos bei Vorfilter-Treffern
@@ -73,6 +73,9 @@ filters:
   # 6 = Neu mit Etikett, 1 = Neu ohne Etikett, 2 = Sehr gut
   allowed_status_ids: [6, 1, 2]
   allowed_status_labels:
+    - "new with tags"
+    - "new without tags"
+    - "very good"
     - "neu mit etikett"
     - "neu ohne etikett"
     - "sehr gut"

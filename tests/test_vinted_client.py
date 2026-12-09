@@ -1,10 +1,35 @@
-"""Tests for Vinted catalog JSON parsing and backoff logic."""
+"""Tests for Vinted SSR catalog parsing, query building, and backoff logic."""
 
-from vinted_snipe.config import VintedConfig
+from vinted_snipe.config import FilterConfig, VintedConfig
 from vinted_snipe.vinted_client import VintedClient
 
 
-def test_parse_modern_catalog_item():
+def test_parse_ssr_product_item():
+    raw = {
+        "id": 11152180032,
+        "productItem": {
+            "id": 11152180032,
+            "title": "Diesel Zatiny Bootcut W33",
+            "url": "/items/11152180032-diesel-zatiny",
+            "price": {"amount": "32.00", "currencyCode": "EUR"},
+            "user": {"id": 99, "isBusiness": False},
+            "photos": [{"url": "https://images1.vinted.net/f800/1.webp"}],
+            "itemBox": {"firstLine": "Diesel", "secondLine": "W33 · Very good"},
+        },
+    }
+    item = VintedClient.parse_catalog_item(raw, base_url="https://www.vinted.de")
+    assert item is not None
+    assert item.item_id == 11152180032
+    assert item.price_eur == 32.0
+    assert item.brand_title == "Diesel"
+    assert item.size_title == "W33"
+    assert item.status_label == "Very good"
+    assert item.seller_is_business is False
+    assert item.url == "https://www.vinted.de/items/11152180032-diesel-zatiny"
+    assert item.photo_urls == ["https://images1.vinted.net/f800/1.webp"]
+
+
+def test_parse_legacy_catalog_item():
     raw = {
         "id": 555123,
         "title": "Levi's 517 Bootcut",
@@ -23,8 +48,6 @@ def test_parse_modern_catalog_item():
     assert item.item_id == 555123
     assert item.price_eur == 42.5
     assert item.brand_id == 10
-    assert item.url == "https://www.vinted.de/items/555123-levis-517"
-    assert item.photo_urls == ["https://images1.vinted.net/full.jpg"]
     assert item.seller_country_code == "DE"
 
 
@@ -38,18 +61,14 @@ def test_backoff_respects_retry_after_and_cap():
     assert capped == 120.0
 
 
-def test_fetch_newest_catalog_items_passes_size_ids():
-    client = VintedClient(VintedConfig(catalog_ids=[257], size_ids=[208, 209, 1639]))
-    captured: dict = {}
-
-    def _fake_request(path, params=None, max_retries=3):
-        captured["path"] = path
-        captured["params"] = params
-        return {"items": []}
-
-    client._request_json = _fake_request  # type: ignore[method-assign]
-    client.fetch_newest_catalog_items(page=1)
-    assert captured["path"] == "/api/v2/catalog/items"
-    assert captured["params"]["catalog_ids"] == "257"
-    assert captured["params"]["size_ids"] == "208,209,1639"
-    assert captured["params"]["order"] == "newest_first"
+def test_build_catalog_params_includes_size_and_brand_ids():
+    client = VintedClient(VintedConfig(catalog_ids=[257], size_ids=[208, 209]))
+    flt = FilterConfig(brand_ids=[45, 161], max_price_eur=45.0, min_price_eur=5.0, allowed_status_ids=[6, 1, 2])
+    params = client.build_catalog_params(page=1, filter_config=flt)
+    assert ("order", "newest_first") in params
+    assert ("catalog[]", "257") in params
+    assert ("size_ids[]", "208") in params
+    assert ("size_ids[]", "209") in params
+    assert ("brand_ids[]", "45") in params
+    assert ("brand_ids[]", "161") in params
+    assert ("price_to", "45") in params

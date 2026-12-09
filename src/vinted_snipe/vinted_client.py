@@ -1,18 +1,22 @@
-"""Lightweight, browser-free Vinted JSON API client using curl_cffi TLS fingerprinting."""
+"""Lightweight, browser-free Vinted client using curl_cffi TLS fingerprinting & Next.js SSR JSON."""
 
 from __future__ import annotations
 
+import json
 import logging
 import random
+import re
 import time
 from typing import Any
 
 from curl_cffi import requests as cffi_requests
 
-from vinted_snipe.config import VintedConfig
+from vinted_snipe.config import FilterConfig, VintedConfig
 from vinted_snipe.models import VintedItem
 
 logger = logging.getLogger(__name__)
+
+_NEXT_F_RE = re.compile(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)</script>', re.DOTALL)
 
 
 class VintedRateLimitError(RuntimeError):
@@ -20,10 +24,10 @@ class VintedRateLimitError(RuntimeError):
 
 
 class VintedClient:
-    """Direct JSON client for Vinted's internal catalog & item endpoints.
+    """Direct HTTP client for Vinted's central catalog stream & item detail pages.
 
     Uses curl_cffi browser TLS impersonation, cookie/session recycling,
-    and clean exponential backoff on 401/403/429 responses.
+    and clean exponential backoff on 401/403/429 responses (zero headless browser overhead).
     """
 
     def __init__(self, config: VintedConfig, proxy_url: str | None = None) -> None:
@@ -33,14 +37,6 @@ class VintedClient:
         self._session: cffi_requests.Session | None = None
         self._session_created_at: float = 0.0
         self._consecutive_errors: int = 0
-
-    def _headers(self) -> dict[str, str]:
-        return {
-            "Accept": "application/json, text/plain, */*",
-            "Accept-Language": "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7",
-            "Referer": f"{self.base_url}/catalog",
-            "Origin": self.base_url,
-        }
 
     def _session_expired(self) -> bool:
         if self._session is None:
@@ -56,19 +52,16 @@ class VintedClient:
             except Exception:
                 logger.debug("Ignoring error while closing previous Vinted session")
 
-        logger.info("Initializing fresh Vinted session (%s, impersonate=%s)", self.base_url, self.config.impersonate)
+        logger.info(
+            "Initializing fresh Vinted session (%s, impersonate=%s)",
+            self.base_url,
+            self.config.impersonate,
+        )
         session = cffi_requests.Session(impersonate=self.config.impersonate)
         if self.proxies:
             session.proxies = self.proxies
 
-        resp = session.get(
-            f"{self.base_url}/",
-            headers={
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "Accept-Language": "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7",
-            },
-            timeout=20,
-        )
+        resp = session.get(f"{self.base_url}/", timeout=20)
         if resp.status_code >= 400:
             logger.warning("Vinted homepage handshake returned HTTP %s", resp.status_code)
 
@@ -94,20 +87,24 @@ class VintedClient:
         jitter = random.uniform(0.0, min(15.0, base * 0.25))
         return min(base + jitter, float(self.config.max_backoff_seconds))
 
-    def _request_json(self, path: str, params: dict[str, Any] | None = None, max_retries: int = 3) -> dict[str, Any]:
-        url = f"{self.base_url}{path}"
+    def _request_text(
+        self,
+        url: str,
+        params: list[tuple[str, str]] | dict[str, Any] | None = None,
+        max_retries: int = 3,
+    ) -> str:
         last_status: int | None = None
 
         for attempt in range(1, max_retries + 1):
             session = self._ensure_session()
             try:
-                resp = session.get(url, params=params, headers=self._headers(), timeout=20)
+                resp = session.get(url, params=params, timeout=25)
             except Exception as exc:
                 self._consecutive_errors += 1
                 backoff = self.compute_backoff_seconds()
                 logger.warning(
                     "Vinted network error on %s (attempt %d/%d): %s — backing off %.1fs",
-                    path,
+                    url,
                     attempt,
                     max_retries,
                     exc,
@@ -120,7 +117,7 @@ class VintedClient:
             last_status = resp.status_code
             if resp.status_code == 200:
                 self._consecutive_errors = 0
-                return resp.json()
+                return resp.text
 
             if resp.status_code in (401, 403, 429):
                 self._consecutive_errors += 1
@@ -128,7 +125,7 @@ class VintedClient:
                 logger.warning(
                     "Vinted returned HTTP %s on %s (attempt %d/%d) — refreshing session & sleeping %.1fs",
                     resp.status_code,
-                    path,
+                    url,
                     attempt,
                     max_retries,
                     backoff,
@@ -137,25 +134,46 @@ class VintedClient:
                 self.refresh_session()
                 continue
 
-            logger.error("Unexpected Vinted HTTP %s on %s: %s", resp.status_code, path, resp.text[:300])
+            logger.error("Unexpected Vinted HTTP %s on %s: %s", resp.status_code, url, resp.text[:300])
             resp.raise_for_status()
 
         raise VintedRateLimitError(
-            f"Vinted request to {path} failed after {max_retries} attempts (last HTTP status: {last_status})"
+            f"Vinted request to {url} failed after {max_retries} attempts (last HTTP status: {last_status})"
         )
 
-    def fetch_newest_catalog_items(self, page: int = 1) -> list[VintedItem]:
+    def build_catalog_params(
+        self,
+        page: int = 1,
+        filter_config: FilterConfig | None = None,
+    ) -> list[tuple[str, str]]:
+        """Build query params for a single central /catalog poll."""
+        params: list[tuple[str, str]] = [("order", "newest_first")]
+        if page > 1:
+            params.append(("page", str(page)))
+        for cid in self.config.catalog_ids:
+            params.append(("catalog[]", str(cid)))
+        for sid in self.config.size_ids:
+            params.append(("size_ids[]", str(sid)))
+        if filter_config is not None:
+            for bid in filter_config.brand_ids:
+                params.append(("brand_ids[]", str(bid)))
+            for status_id in filter_config.allowed_status_ids:
+                params.append(("status_ids[]", str(status_id)))
+            if filter_config.max_price_eur > 0:
+                params.append(("price_to", str(int(filter_config.max_price_eur))))
+            if filter_config.min_price_eur > 0:
+                params.append(("price_from", str(int(filter_config.min_price_eur))))
+        return params
+
+    def fetch_newest_catalog_items(
+        self,
+        page: int = 1,
+        filter_config: FilterConfig | None = None,
+    ) -> list[VintedItem]:
         """Centrally poll the Men's Jeans catalog stream ordered by newest_first."""
-        params: dict[str, Any] = {
-            "catalog_ids": ",".join(str(cid) for cid in self.config.catalog_ids),
-            "order": "newest_first",
-            "per_page": self.config.per_page,
-            "page": page,
-        }
-        if self.config.size_ids:
-            params["size_ids"] = ",".join(str(sid) for sid in self.config.size_ids)
-        payload = self._request_json("/api/v2/catalog/items", params=params)
-        raw_items = payload.get("items") or []
+        params = self.build_catalog_params(page=page, filter_config=filter_config)
+        html_text = self._request_text(f"{self.base_url}/catalog", params=params)
+        raw_items = extract_ssr_catalog_items(html_text)
         items: list[VintedItem] = []
         for raw in raw_items:
             parsed = self.parse_catalog_item(raw, base_url=self.base_url)
@@ -164,7 +182,7 @@ class VintedClient:
         return items
 
     def enrich_item_details(self, item: VintedItem) -> VintedItem:
-        """Fetch full item details (description, all photos, seller metadata) for a pre-filtered item."""
+        """Fetch full item details (description, all photos, exact brand_id) via item SSR page."""
         if not self.config.fetch_item_details:
             return item
 
@@ -172,93 +190,92 @@ class VintedClient:
         time.sleep(delay)
 
         try:
-            payload = self._request_json(f"/api/v2/items/{item.item_id}", max_retries=2)
+            html_text = self._request_text(item.url, max_retries=2)
         except Exception as exc:
             logger.warning("Could not enrich item %s details (using catalog data): %s", item.item_id, exc)
             return item
 
-        raw = payload.get("item") if isinstance(payload, dict) else None
-        if not isinstance(raw, dict):
+        details = extract_ssr_item_details(html_text)
+        if not details:
             return item
 
-        photos = _extract_photo_urls(raw) or item.photo_urls
-        user = raw.get("user") or {}
-        description = str(raw.get("description") or item.description or "")
-        brand_dto = raw.get("brand_dto") or {}
-        brand_id = raw.get("brand_id") or brand_dto.get("id") or item.brand_id
-        brand_title = str(raw.get("brand") or brand_dto.get("title") or item.brand_title or "")
-        status_id = raw.get("status_id") if raw.get("status_id") is not None else item.status_id
-        status_label = str(raw.get("status") or item.status_label or "")
-        size_title = str(raw.get("size") or raw.get("size_title") or item.size_title or "")
+        updates: dict[str, Any] = {}
+        if details.get("description"):
+            updates["description"] = details["description"]
+        if details.get("photo_urls"):
+            updates["photo_urls"] = details["photo_urls"]
+        if details.get("brand_id") is not None:
+            updates["brand_id"] = details["brand_id"]
 
-        return item.model_copy(
-            update={
-                "description": description,
-                "photo_urls": photos,
-                "brand_id": int(brand_id) if brand_id is not None else None,
-                "brand_title": brand_title,
-                "status_id": int(status_id) if status_id is not None else None,
-                "status_label": status_label,
-                "size_title": size_title,
-                "seller_id": user.get("id") or item.seller_id,
-                "seller_login": str(user.get("login") or item.seller_login or ""),
-                "seller_item_count": user.get("item_count") if user.get("item_count") is not None else item.seller_item_count,
-                "seller_country_code": str(
-                    user.get("country_iso_code") or user.get("country_code") or item.seller_country_code or ""
-                ).upper(),
-                "seller_language_hint": str(user.get("locale") or item.seller_language_hint or ""),
-            }
-        )
+        return item.model_copy(update=updates) if updates else item
 
     @staticmethod
     def parse_catalog_item(raw: dict[str, Any], base_url: str = "https://www.vinted.de") -> VintedItem | None:
-        """Parse a single item dictionary from Vinted's /api/v2/catalog/items response."""
-        item_id = raw.get("id")
+        """Parse a single item from either Vinted's 2026 SSR productItem schema or legacy API v2."""
+        # Modern 2026 SSR wrapper: {"id": ..., "productItem": {...}}
+        pi = raw.get("productItem") if isinstance(raw.get("productItem"), dict) else raw
+
+        item_id = pi.get("id") or raw.get("id")
         if item_id is None:
             return None
 
-        price_eur, currency = _parse_price(raw.get("price"))
+        price_eur, currency = _parse_price(pi.get("price"))
         if price_eur is None:
             return None
 
-        raw_url = str(raw.get("url") or raw.get("path") or f"/items/{item_id}")
+        raw_url = str(pi.get("url") or pi.get("path") or f"/items/{item_id}")
         url = raw_url if raw_url.startswith("http") else f"{base_url}{raw_url}"
 
-        user = raw.get("user") or {}
-        brand_id = raw.get("brand_id")
-        if brand_id is None and isinstance(raw.get("brand_dto"), dict):
-            brand_id = raw["brand_dto"].get("id")
+        user = pi.get("user") if isinstance(pi.get("user"), dict) else {}
+        item_box = pi.get("itemBox") if isinstance(pi.get("itemBox"), dict) else {}
+
+        brand_id = pi.get("brand_id")
+        if brand_id is None and isinstance(pi.get("brand_dto"), dict):
+            brand_id = pi["brand_dto"].get("id")
 
         brand_title = str(
-            raw.get("brand_title")
-            or (raw.get("brand_dto") or {}).get("title")
-            or raw.get("brand")
+            pi.get("brand_title")
+            or (pi.get("brand_dto") or {}).get("title")
+            or pi.get("brand")
+            or item_box.get("firstLine")
             or ""
-        )
+        ).strip()
 
-        status_id = raw.get("status_id")
-        status_label = str(raw.get("status") or "")
-        photos = _extract_photo_urls(raw)
+        size_title = str(pi.get("size_title") or pi.get("size") or "").strip()
+        status_label = str(pi.get("status") or "").strip()
+
+        # SSR itemBox.secondLine looks like "W33 · Very good" or "L · Sehr gut"
+        second_line = str(item_box.get("secondLine") or "")
+        if second_line and ("·" in second_line):
+            parts = [p.strip() for p in second_line.split("·", 1)]
+            if not size_title and parts[0]:
+                size_title = parts[0]
+            if not status_label and len(parts) > 1 and parts[1]:
+                status_label = parts[1]
+
+        status_id = pi.get("status_id")
+        photos = _extract_photo_urls(pi)
 
         return VintedItem(
             item_id=int(item_id),
-            title=str(raw.get("title") or "").strip(),
-            description=str(raw.get("description") or "").strip(),
+            title=str(pi.get("title") or "").strip(),
+            description=str(pi.get("description") or "").strip(),
             price_eur=price_eur,
             currency=currency,
             brand_id=int(brand_id) if brand_id is not None else None,
-            brand_title=brand_title.strip(),
-            size_title=str(raw.get("size_title") or raw.get("size") or "").strip(),
+            brand_title=brand_title,
+            size_title=size_title,
             status_id=int(status_id) if status_id is not None else None,
-            status_label=status_label.strip(),
+            status_label=status_label,
             url=url,
             photo_urls=photos,
             seller_id=int(user["id"]) if user.get("id") is not None else None,
             seller_login=str(user.get("login") or ""),
+            seller_is_business=bool(user.get("isBusiness") or user.get("business") or False),
             seller_item_count=int(user["item_count"]) if user.get("item_count") is not None else None,
             seller_country_code=str(user.get("country_iso_code") or user.get("country_code") or "").upper(),
             seller_language_hint=str(user.get("locale") or ""),
-            created_at_ts=int(raw["created_at_ts"]) if raw.get("created_at_ts") is not None else None,
+            created_at_ts=int(pi["created_at_ts"]) if pi.get("created_at_ts") is not None else None,
         )
 
     def close(self) -> None:
@@ -270,11 +287,77 @@ class VintedClient:
             self._session = None
 
 
+def _decode_next_f_stream(html_text: str) -> str:
+    """Decode Next.js App Router self.__next_f.push([1, "..."]) chunks into a single string."""
+    parts: list[str] = []
+    for chunk in _NEXT_F_RE.findall(html_text):
+        try:
+            parts.append(json.loads(f'"{chunk}"'))
+        except Exception:
+            logger.debug("Skipping malformed Next.js SSR chunk")
+            continue
+    return "".join(parts)
+
+
+def extract_ssr_catalog_items(html_text: str) -> list[dict[str, Any]]:
+    """Extract the embedded items array from Vinted's /catalog Next.js SSR response."""
+    stream = _decode_next_f_stream(html_text)
+    if not stream:
+        return []
+    idx = stream.find('"items":[{')
+    if idx == -1:
+        return []
+    arr_start = stream.find("[", idx)
+    try:
+        items, _ = json.JSONDecoder().raw_decode(stream, arr_start)
+        return items if isinstance(items, list) else []
+    except Exception as exc:
+        logger.warning("Failed to decode SSR catalog items array: %s", exc)
+        return []
+
+
+def extract_ssr_item_details(html_text: str) -> dict[str, Any]:
+    """Extract full description, all photo URLs, and numeric brand_id from an item's SSR page."""
+    stream = _decode_next_f_stream(html_text)
+    if not stream:
+        return {}
+
+    decoder = json.JSONDecoder()
+    result: dict[str, Any] = {}
+
+    desc_pos = stream.find('"description":"')
+    if desc_pos != -1:
+        try:
+            desc_val, _ = decoder.raw_decode(stream, desc_pos + len('"description":'))
+            if isinstance(desc_val, str):
+                result["description"] = desc_val.strip()
+        except Exception:
+            logger.debug("Failed to decode SSR item description")
+
+    brand_match = re.search(r'"brand_id"\s*:\s*"?(\d+)"?', stream)
+    if brand_match:
+        result["brand_id"] = int(brand_match.group(1))
+
+    photos_pos = stream.find('"photos":[{')
+    if photos_pos != -1:
+        arr_start = stream.find("[", photos_pos)
+        try:
+            photos_arr, _ = decoder.raw_decode(stream, arr_start)
+            if isinstance(photos_arr, list):
+                urls = _extract_photo_urls({"photos": photos_arr})
+                if urls:
+                    result["photo_urls"] = urls
+        except Exception:
+            logger.debug("Failed to decode SSR item photos")
+
+    return result
+
+
 def _parse_price(price_field: Any) -> tuple[float | None, str]:
-    """Handle both modern Vinted dict prices {'amount': '35.0', 'currency_code': 'EUR'} and scalar values."""
+    """Handle dict prices ({amount, currencyCode/currency_code}) and scalar values."""
     if isinstance(price_field, dict):
         amount = price_field.get("amount")
-        currency = str(price_field.get("currency_code") or "EUR").upper()
+        currency = str(price_field.get("currencyCode") or price_field.get("currency_code") or "EUR").upper()
         if amount is None:
             return None, currency
         try:
@@ -305,4 +388,6 @@ def _extract_photo_urls(raw: dict[str, Any]) -> list[str]:
             _add(p)
     if isinstance(raw.get("photo"), dict):
         _add(raw["photo"])
+    if not urls and isinstance(raw.get("thumbnailUrl"), str) and raw["thumbnailUrl"].startswith("http"):
+        urls.append(raw["thumbnailUrl"])
     return urls

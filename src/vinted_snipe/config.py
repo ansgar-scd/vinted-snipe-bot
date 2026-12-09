@@ -19,7 +19,7 @@ class VintedConfig(BaseModel):
     poll_interval_seconds: int = 60
     poll_jitter_seconds: int = 25
     session_max_age_minutes: int = 35
-    impersonate: str = "chrome131"
+    impersonate: str = "chrome"
     max_backoff_seconds: int = 600
     fetch_item_details: bool = True
     detail_delay_min_seconds: float = 1.2
@@ -34,6 +34,9 @@ class FilterConfig(BaseModel):
     allowed_status_ids: list[int] = Field(default_factory=lambda: [6, 1, 2])
     allowed_status_labels: list[str] = Field(
         default_factory=lambda: [
+            "new with tags",
+            "new without tags",
+            "very good",
             "neu mit etikett",
             "neu ohne etikett",
             "sehr gut",

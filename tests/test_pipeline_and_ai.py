@@ -111,7 +111,7 @@ def test_full_pipeline_funnels_items_and_deduplicates(tmp_path: Path):
     )
 
     fake_vinted = SimpleNamespace(
-        fetch_newest_catalog_items=lambda page=1: [good_item, reseller_item, cheap_wrong_brand],
+        fetch_newest_catalog_items=lambda page=1, filter_config=None: [good_item, reseller_item, cheap_wrong_brand],
         enrich_item_details=lambda item: item,
     )
 

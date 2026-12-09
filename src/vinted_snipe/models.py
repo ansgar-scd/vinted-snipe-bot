@@ -24,6 +24,7 @@ class VintedItem(BaseModel):
     photo_urls: list[str] = Field(default_factory=list)
     seller_id: int | None = None
     seller_login: str = ""
+    seller_is_business: bool = False
     seller_item_count: int | None = None
     seller_country_code: str = ""
     seller_language_hint: str = ""

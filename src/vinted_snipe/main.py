@@ -61,7 +61,7 @@ class SnipePipeline:
 
     def run_cycle(self) -> CycleStats:
         stats = CycleStats()
-        items = self.vinted.fetch_newest_catalog_items(page=1)
+        items = self.vinted.fetch_newest_catalog_items(page=1, filter_config=self.config.filters)
         stats.fetched = len(items)
         ai_calls = 0
 
