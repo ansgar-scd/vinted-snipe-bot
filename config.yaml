@@ -65,7 +65,7 @@ filters:
   brand_names: []
 
   # Maximalpreis in EUR (ohne Kaeuferschutz/Versand)
-  max_price_eur: 45.0
+  max_price_eur: 30.0
   min_price_eur: 5.0
 
   # Erlaubte Zustaende (Vinted status_id & normalisierte Labels):
