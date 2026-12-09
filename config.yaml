@@ -1,0 +1,174 @@
+# Vinted Snipe Bot - Konfiguration (MVP: Herren-Jeans)
+
+vinted:
+  # Regionale Vinted-Domain (de, fr, it, nl, ...)
+  domain: "de"
+  # 257 = Herren -> Kleidung -> Jeans (zentraler Katalog-Stream)
+  catalog_ids: [257]
+  # Anzahl Inserate pro zentralem Poll (max. 96)
+  per_page: 96
+  # Basis-Abfrageintervall in Sekunden + zufaelliger Jitter (Anti-Block)
+  poll_interval_seconds: 60
+  poll_jitter_seconds: 25
+  # Nach wie vielen Requests oder Minuten die Session/Cookies erneuert werden
+  session_max_age_minutes: 35
+  # TLS-Impersonation fuer curl_cffi
+  impersonate: "chrome131"
+  # Maximale Backoff-Zeit bei 401/403/429 in Sekunden
+  max_backoff_seconds: 600
+  # Detail-Abruf fuer vollstaendige Beschreibung & alle Fotos bei Vorfilter-Treffern
+  fetch_item_details: true
+  # Kurze Pause zwischen Detail-Abrufen (Sekunden)
+  detail_delay_min_seconds: 1.2
+  detail_delay_max_seconds: 3.0
+
+filters:
+  # Liste deiner Vinted brand_ids (leer lassen = alle Marken durchlassen, zum Testen).
+  # Beispiel-IDs (bitte in Vinted-URL ?brand_ids[]=... verifizieren & anpassen):
+  #   10 = Levi's, 45 = Diesel, 11432 = True Religion, 148 = G-Star RAW,
+  #   160 = Carhartt, 129 = Dickies, 189 = Evisu, 11702 = Affliction,
+  #   29404 = Rock Revival, 304 = Replay, 232 = Wrangler, 88 = Lee
+  brand_ids:
+    - 10      # Levi's
+    - 45      # Diesel
+    - 148     # G-Star RAW
+    - 160     # Carhartt
+    - 129     # Dickies
+    - 304     # Replay
+    - 189     # Evisu
+    - 11432   # True Religion
+
+  # Optional: zusaetzliche Marken-Namen (case-insensitive), falls brand_id nicht gesetzt
+  brand_names: []
+
+  # Maximalpreis in EUR (ohne Kaeuferschutz/Versand)
+  max_price_eur: 55.0
+  min_price_eur: 5.0
+
+  # Erlaubte Zustaende (Vinted status_id & normalisierte Labels):
+  # 6 = Neu mit Etikett, 1 = Neu ohne Etikett, 2 = Sehr gut
+  allowed_status_ids: [6, 1, 2]
+  allowed_status_labels:
+    - "neu mit etikett"
+    - "neu ohne etikett"
+    - "sehr gut"
+    - "neuf avec étiquette"
+    - "neuf sans étiquette"
+    - "très bon état"
+    - "nuovo con cartellino"
+    - "nuovo senza cartellino"
+    - "ottimo"
+    - "nieuw met prijskaartje"
+    - "nieuw zonder prijskaartje"
+    - "heel goed"
+
+  # Mehrsprachige Blacklist (DE, FR, IT, NL) gegen Maengel & Fakes
+  blacklist_keywords:
+    # Deutsch - Maengel & unerwuenschte Schnitte
+    - "loch"
+    - "löcher"
+    - "loecher"
+    - "fleck"
+    - "flecken"
+    - "riss"
+    - "risse"
+    - "gerissen"
+    - "gekürzt"
+    - "gekuerzt"
+    - "abgeschnitten"
+    - "umgenäht"
+    - "defekt"
+    - "beschädigt"
+    - "kaputt"
+    - "skinny"
+    - "super skinny"
+    - "slim fit"
+    - "karotte"
+    - "cargo"
+    # Franzoesisch - Maengel
+    - "trou"
+    - "trous"
+    - "tache"
+    - "tâche"
+    - "taches"
+    - "tâches"
+    - "déchirure"
+    - "déchiré"
+    - "raccourci"
+    - "ourlet coupé"
+    - "abîmé"
+    - "défaut"
+    # Italienisch - Maengel
+    - "buco"
+    - "buchi"
+    - "macchia"
+    - "macchie"
+    - "strappo"
+    - "strappato"
+    - "accorciato"
+    - "danneggiato"
+    - "difetto"
+    # Niederlaendisch - Maengel
+    - "gat"
+    - "gaten"
+    - "vlek"
+    - "vlekken"
+    - "scheur"
+    - "gescheurd"
+    - "ingekort"
+    - "beschadigd"
+    - "kapot"
+    # Fake / Replica Begriffe (mehrsprachig)
+    - "fake"
+    - "replica"
+    - "réplique"
+    - "replika"
+    - "fälschung"
+    - "contrefaçon"
+    - "falso"
+    - "nep"
+    - "imitation"
+    - "1:1"
+    - "pandabuy"
+    - "hacoo"
+    - "dhgate"
+    - "cnfans"
+    - "sugargoo"
+    - "style"
+    - "inspiriert"
+    - "inspired"
+
+  # Optionale einfache Reseller-Heuristik vor KI-Check (0 = deaktiviert)
+  max_seller_item_count: 150
+
+measurements:
+  # Deine Wunschmasse in cm (einfach gemessen, ausser Laengen)
+  waist_cm: 42.0          # Bundweite (einfach)
+  front_rise_cm: 28.0     # Leibhoehe vorne (Front Rise)
+  hip_cm: 53.0            # Hueftweite (einfach)
+  thigh_cm: 29.0          # Oberschenkelweite (einfach)
+  outseam_cm: 110.0       # Gesamtlaenge / Aussenbeinlaenge
+  knee_cm: 22.0           # Knieweite (einfach)
+  inseam_cm: 80.0         # Innenbeinlaenge (Schrittlaenge)
+  hem_cm: 23.0            # Fussweite / Saumweite (einfach)
+  # Toleranz in cm, die der KI als Richtwert mitgegeben wird
+  tolerance_cm: 2.5
+
+pricing:
+  target_price_min_eur: 25.0
+  target_price_max_eur: 35.0
+
+ai:
+  # Maximal so viele Produktfotos an NVIDIA 3.5 VL senden (spart Tokens & Latenz)
+  max_images_per_item: 5
+  # Ab welchem Vibe-Score (nach Stage 2 Vision-Check) Tavily-Recherche gestartet wird
+  min_vibe_score_for_research: 7
+  # Ab welchem Gesamt-Score (1-10) ein Telegram-Alert gesendet wird
+  min_alert_score: 8
+  # Maximale Anzahl KI-Analysen pro Poll-Zyklus (Schutz vor Free-Tier-Spikes)
+  max_ai_calls_per_cycle: 8
+  # Wie lange markenspezifische Fake-Check-Infos aus Tavily lokal gecacht werden (Tage)
+  brand_fake_cache_days: 30
+
+storage:
+  sqlite_path: "data/vinted_snipe.db"

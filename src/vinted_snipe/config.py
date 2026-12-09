@@ -1,0 +1,130 @@
+"""Configuration loading from config.yaml and environment variables (.env / GitHub Secrets)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+import yaml
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field
+
+
+class VintedConfig(BaseModel):
+    domain: str = "de"
+    catalog_ids: list[int] = Field(default_factory=lambda: [257])
+    per_page: int = 96
+    poll_interval_seconds: int = 60
+    poll_jitter_seconds: int = 25
+    session_max_age_minutes: int = 35
+    impersonate: str = "chrome131"
+    max_backoff_seconds: int = 600
+    fetch_item_details: bool = True
+    detail_delay_min_seconds: float = 1.2
+    detail_delay_max_seconds: float = 3.0
+
+
+class FilterConfig(BaseModel):
+    brand_ids: list[int] = Field(default_factory=list)
+    brand_names: list[str] = Field(default_factory=list)
+    max_price_eur: float = 55.0
+    min_price_eur: float = 5.0
+    allowed_status_ids: list[int] = Field(default_factory=lambda: [6, 1, 2])
+    allowed_status_labels: list[str] = Field(
+        default_factory=lambda: [
+            "neu mit etikett",
+            "neu ohne etikett",
+            "sehr gut",
+            "neuf avec étiquette",
+            "neuf sans étiquette",
+            "très bon état",
+            "nuovo con cartellino",
+            "nuovo senza cartellino",
+            "ottimo",
+            "nieuw met prijskaartje",
+            "nieuw zonder prijskaartje",
+            "heel goed",
+        ]
+    )
+    blacklist_keywords: list[str] = Field(default_factory=list)
+    max_seller_item_count: int = 150
+
+
+class MeasurementsConfig(BaseModel):
+    waist_cm: float = 42.0
+    front_rise_cm: float = 28.0
+    hip_cm: float = 53.0
+    thigh_cm: float = 29.0
+    outseam_cm: float = 110.0
+    knee_cm: float = 22.0
+    inseam_cm: float = 80.0
+    hem_cm: float = 23.0
+    tolerance_cm: float = 2.5
+
+
+class PricingConfig(BaseModel):
+    target_price_min_eur: float = 25.0
+    target_price_max_eur: float = 35.0
+
+
+class AIConfig(BaseModel):
+    max_images_per_item: int = 5
+    min_vibe_score_for_research: int = 7
+    min_alert_score: int = 8
+    max_ai_calls_per_cycle: int = 8
+    brand_fake_cache_days: int = 30
+
+
+class StorageConfig(BaseModel):
+    sqlite_path: str = "data/vinted_snipe.db"
+
+
+class SecretsConfig(BaseModel):
+    nvidia_api_key: str = ""
+    nvidia_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    tavily_api_key: str = ""
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    vinted_proxy_url: str | None = None
+    log_level: str = "INFO"
+
+
+class AppConfig(BaseModel):
+    vinted: VintedConfig = Field(default_factory=VintedConfig)
+    filters: FilterConfig = Field(default_factory=FilterConfig)
+    measurements: MeasurementsConfig = Field(default_factory=MeasurementsConfig)
+    pricing: PricingConfig = Field(default_factory=PricingConfig)
+    ai: AIConfig = Field(default_factory=AIConfig)
+    storage: StorageConfig = Field(default_factory=StorageConfig)
+    secrets: SecretsConfig = Field(default_factory=SecretsConfig)
+
+
+def load_config(config_path: str | Path = "config.yaml", env_path: str | Path | None = None) -> AppConfig:
+    """Load YAML configuration and merge secrets from environment/.env."""
+    if env_path is not None:
+        load_dotenv(dotenv_path=env_path, override=False)
+    else:
+        load_dotenv(override=False)
+
+    path = Path(config_path)
+    raw_data: dict[str, Any] = {}
+    if path.exists():
+        with path.open("r", encoding="utf-8") as fh:
+            raw_data = yaml.safe_load(fh) or {}
+
+    proxy = os.getenv("VINTED_PROXY_URL", "").strip() or None
+    secrets = SecretsConfig(
+        nvidia_api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
+        nvidia_model=os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b").strip(),
+        nvidia_base_url=os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").strip(),
+        tavily_api_key=os.getenv("TAVILY_API_KEY", "").strip(),
+        telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
+        telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
+        vinted_proxy_url=proxy,
+        log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper(),
+    )
+
+    raw_data["secrets"] = secrets.model_dump()
+    return AppConfig.model_validate(raw_data)
