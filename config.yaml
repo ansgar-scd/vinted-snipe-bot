@@ -65,28 +65,17 @@ filters:
   brand_names: []
 
   # Maximalpreis in EUR (ohne Kaeuferschutz/Versand)
-  max_price_eur: 30.0
-  min_price_eur: 5.0
+  max_price_eur: 45.0
+  min_price_eur: 10.0
 
-  # Erlaubte Zustaende (Vinted status_id & normalisierte Labels):
-  # 6 = Neu mit Etikett, 1 = Neu ohne Etikett, 2 = Sehr gut
-  allowed_status_ids: [6, 1, 2]
+  # Erlaubter Zustand (ausschliesslich Neu mit Etikett: status_id 6):
+  allowed_status_ids: [6]
   allowed_status_labels:
     - "new with tags"
-    - "new without tags"
-    - "very good"
     - "neu mit etikett"
-    - "neu ohne etikett"
-    - "sehr gut"
     - "neuf avec étiquette"
-    - "neuf sans étiquette"
-    - "très bon état"
     - "nuovo con cartellino"
-    - "nuovo senza cartellino"
-    - "ottimo"
     - "nieuw met prijskaartje"
-    - "nieuw zonder prijskaartje"
-    - "heel goed"
 
   # Mehrsprachige Blacklist (DE, FR, IT, NL) gegen Maengel & Fakes
   blacklist_keywords:
@@ -181,8 +170,8 @@ measurements:
   tolerance_cm: 2.5
 
 pricing:
-  target_price_min_eur: 25.0
-  target_price_max_eur: 35.0
+  target_price_min_eur: 2.0
+  target_price_max_eur: 30.0
 
 ai:
   # Maximal so viele Produktfotos an NVIDIA 3.5 VL senden (spart Tokens & Latenz)

@@ -31,24 +31,14 @@ class FilterConfig(BaseModel):
     brand_names: list[str] = Field(default_factory=list)
     max_price_eur: float = 55.0
     min_price_eur: float = 5.0
-    allowed_status_ids: list[int] = Field(default_factory=lambda: [6, 1, 2])
+    allowed_status_ids: list[int] = Field(default_factory=lambda: [6])
     allowed_status_labels: list[str] = Field(
         default_factory=lambda: [
             "new with tags",
-            "new without tags",
-            "very good",
             "neu mit etikett",
-            "neu ohne etikett",
-            "sehr gut",
             "neuf avec étiquette",
-            "neuf sans étiquette",
-            "très bon état",
             "nuovo con cartellino",
-            "nuovo senza cartellino",
-            "ottimo",
             "nieuw met prijskaartje",
-            "nieuw zonder prijskaartje",
-            "heel goed",
         ]
     )
     blacklist_keywords: list[str] = Field(default_factory=list)

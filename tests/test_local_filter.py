@@ -15,8 +15,8 @@ def _make_item(**overrides) -> VintedItem:
         "brand_id": 45,
         "brand_title": "Diesel",
         "size_title": "W33",
-        "status_id": 2,
-        "status_label": "Sehr gut",
+        "status_id": 6,
+        "status_label": "New with tags",
         "url": "https://www.vinted.de/items/1001",
         "photo_urls": ["https://images.vinted.net/1.jpg"],
         "seller_item_count": 12,
@@ -46,10 +46,15 @@ def test_local_filter_rejects_high_price():
 
 
 def test_local_filter_rejects_bad_condition():
-    flt = LocalFilter(FilterConfig(brand_ids=[45], allowed_status_ids=[6, 1, 2]))
-    res = flt.evaluate(_make_item(status_id=3, status_label="Gut"))
-    assert res.passed is False
-    assert "condition_rejected" in res.reason
+    flt = LocalFilter(FilterConfig(brand_ids=[45]))
+    assert flt.evaluate(_make_item(status_id=6, status_label="New with tags")).passed is True
+    assert flt.evaluate(_make_item(status_id=None, status_label="Neu mit Etikett")).passed is True
+
+    # New without tags (1), Very good (2), Good (3) MUST all be rejected
+    for sid, label in [(1, "Neu ohne Etikett"), (2, "Very good"), (None, "Sehr gut"), (3, "Gut")]:
+        res = flt.evaluate(_make_item(status_id=sid, status_label=label))
+        assert res.passed is False
+        assert "condition_rejected" in res.reason
 
 
 def test_local_filter_multilingual_blacklist_word_boundary():

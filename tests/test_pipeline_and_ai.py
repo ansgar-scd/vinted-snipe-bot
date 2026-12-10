@@ -80,8 +80,8 @@ def test_full_pipeline_funnels_items_and_deduplicates(tmp_path: Path):
         brand_id=45,
         brand_title="Diesel",
         size_title="W33",
-        status_id=2,
-        status_label="Sehr gut",
+        status_id=6,
+        status_label="Neu mit Etikett",
         url="https://www.vinted.de/items/1",
         photo_urls=["https://img.vinted.net/1.jpg"],
     )
@@ -92,8 +92,8 @@ def test_full_pipeline_funnels_items_and_deduplicates(tmp_path: Path):
         brand_id=45,
         brand_title="Diesel",
         size_title="W33",
-        status_id=2,
-        status_label="Sehr gut",
+        status_id=6,
+        status_label="Neu mit Etikett",
         url="https://www.vinted.de/items/2",
         photo_urls=["https://img.vinted.net/2.jpg"],
     )
@@ -104,8 +104,8 @@ def test_full_pipeline_funnels_items_and_deduplicates(tmp_path: Path):
         brand_id=999,
         brand_title="H&M",
         size_title="W33",
-        status_id=2,
-        status_label="Sehr gut",
+        status_id=6,
+        status_label="Neu mit Etikett",
         url="https://www.vinted.de/items/3",
         photo_urls=["https://img.vinted.net/3.jpg"],
     )

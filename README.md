@@ -13,7 +13,7 @@ Extrem schlanker, kostenloser Vinted-Snipe-Bot für Herren-Jeans (90s/Y2K Skate 
    - Läuft standardmäßig kostenlos über deine eigene Home-IP (z. B. PC, Laptop oder Raspberry Pi).
    - Lokale SQLite-Deduplizierung (`data/vinted_snipe.db`) verhindert jede Doppelverarbeitung.
 2. **Stufe 1 – Lokaler Vorfilter (0 €):**
-   - Filtert lokal nach deiner `brand_ids`-Liste (`config.yaml`), Maximalpreis (z. B. `≤ 55 €`), Zustand (`Neu` / `Sehr gut`), Verkäufer-Volumen und mehrsprachiger Mängel-/Fake-Blacklist (DE, FR, IT, NL).
+   - Filtert lokal nach deiner `brand_ids`-Liste (`config.yaml`), Maximalpreis, Zustand (ausschließlich `Neu mit Etikett`, `status_ids[]=6`), Verkäufer-Volumen und mehrsprachiger Mängel-/Fake-Blacklist (DE, FR, IT, NL).
 3. **Stufe 2 – KI-Privatverkäufer- & Vibe-Vorprüfung (NVIDIA 3.5 VL):**
    - Sortiert Reseller-Flatlays (Betonboden, Studio-Licht, Archive-Spam) strikt aus und lässt nur echte Privatverkäufer durch.
    - Bewertet Silhouette, Bundhöhe, Waschung und Ausschlusskriterien (Score 1–10). Erst ab Score `≥ 7` wird Tavily abgefragt (spart Free-Tier-Credits).

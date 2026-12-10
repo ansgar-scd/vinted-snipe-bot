@@ -67,7 +67,7 @@ AUTHENTICITY_CRITERIA = (
 PRIVATE_SELLER_CRITERIA = (
     "Nur echte Privatverkäufer durchlassen: Typische, unperfekte Alltags-/Handyfotos "
     "(z. B. auf Bett, Teppich, Holzboden, Kleiderbügel, leicht ungleichmäßiges Tageslicht), "
-    "offensichtlich früher selbst getragen. "
+    "offensichtlich privater Verkauf (z. B. Fehlkauf, Schrankleiche oder ungetragen mit Etikett). "
     "Reseller STRIKT aussortieren: Professionelle Flatlays (z. B. auf Beton-/Steinboden, "
     "Studiobeleuchtung, perfekt symmetrisch drapiert/bearbeitet, entfernter Hintergrund, "
     "Wasserzeichen, professionelle Vintage-Shop-Ästhetik) oder offensichtliche gewerbliche "

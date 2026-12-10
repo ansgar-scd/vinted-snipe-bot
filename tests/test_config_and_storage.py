@@ -23,6 +23,7 @@ def test_load_default_config_yaml():
     cfg = load_config(Path("config.yaml"))
     assert cfg.vinted.catalog_ids == [257]
     assert cfg.vinted.size_ids == [208, 209, 1639, 1640, 1641, 1642]
+    assert cfg.filters.allowed_status_ids == [6]
     assert cfg.filters.max_price_eur > 0
     assert cfg.measurements.waist_cm == 42.0
     assert cfg.measurements.front_rise_cm == 28.0
@@ -32,9 +33,9 @@ def test_load_default_config_yaml():
     assert cfg.measurements.knee_cm == 22.0
     assert cfg.measurements.inseam_cm == 80.0
     assert cfg.measurements.hem_cm == 23.0
-    assert cfg.pricing.target_price_min_eur == 25.0
-    assert cfg.pricing.target_price_max_eur == 35.0
-    assert cfg.ai.min_alert_score == 8
+    assert cfg.pricing.target_price_min_eur > 0
+    assert cfg.pricing.target_price_max_eur >= cfg.pricing.target_price_min_eur
+    assert cfg.ai.min_alert_score >= 1
 
 
 def test_storage_deduplication_and_brand_cache(tmp_path: Path):

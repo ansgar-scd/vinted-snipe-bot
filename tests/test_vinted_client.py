@@ -63,7 +63,7 @@ def test_backoff_respects_retry_after_and_cap():
 
 def test_build_catalog_params_includes_size_and_brand_ids():
     client = VintedClient(VintedConfig(catalog_ids=[257], size_ids=[208, 209]))
-    flt = FilterConfig(brand_ids=[45, 161], max_price_eur=45.0, min_price_eur=5.0, allowed_status_ids=[6, 1, 2])
+    flt = FilterConfig(brand_ids=[45, 161], max_price_eur=30.0, min_price_eur=5.0, allowed_status_ids=[6])
     params = client.build_catalog_params(page=1, filter_config=flt)
     assert ("order", "newest_first") in params
     assert ("catalog[]", "257") in params
@@ -71,4 +71,6 @@ def test_build_catalog_params_includes_size_and_brand_ids():
     assert ("size_ids[]", "209") in params
     assert ("brand_ids[]", "45") in params
     assert ("brand_ids[]", "161") in params
-    assert ("price_to", "45") in params
+    assert ("status_ids[]", "6") in params
+    assert [v for k, v in params if k == "status_ids[]"] == ["6"]
+    assert ("price_to", "30") in params
