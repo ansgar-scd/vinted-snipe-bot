@@ -4,9 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from openai import RateLimitError
 
-from vinted_snipe.ai_analyzer import AITransientError, extract_json_object
-from vinted_snipe.config import AIConfig, AppConfig, FilterConfig
+from vinted_snipe.ai_analyzer import AITransientError, NvidiaVLAnalyzer, extract_json_object
+from vinted_snipe.config import AIConfig, AppConfig, FilterConfig, SecretsConfig
 from vinted_snipe.local_filter import LocalFilter
 from vinted_snipe.main import SnipePipeline
 from vinted_snipe.models import (
@@ -240,3 +241,41 @@ def test_pipeline_aborts_cycle_on_ai_transient_error_without_marking_seen(tmp_pa
         assert not storage.is_seen(42)
     finally:
         storage.close()
+
+
+def test_analyzer_falls_back_from_nvidia_to_groq_with_3_image_cap():
+    import httpx
+
+    cfg = AppConfig(
+        ai=AIConfig(primary_provider="nvidia", max_images_per_item=5, fallback_models=[]),
+        secrets=SecretsConfig(nvidia_api_key="nv-test", groq_api_key="gsk-test", groq_model="qwen/qwen3.8-27b"),
+    )
+
+    def _fail_429(**_kwargs):
+        req = httpx.Request("POST", "https://integrate.api.nvidia.com/v1/chat/completions")
+        resp = httpx.Response(429, request=req)
+        raise RateLimitError("Too Many Requests", response=resp, body=None)
+
+    groq_calls: list[dict] = []
+
+    def _groq_ok(**kwargs):
+        groq_calls.append(kwargs)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content='{"ok": true}'))]
+        )
+
+    nv_client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=_fail_429)))
+    gq_client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=_groq_ok)))
+
+    analyzer = NvidiaVLAnalyzer(cfg, client=nv_client, groq_client=gq_client)
+    out = analyzer._call_vision_model(
+        prompt="test",
+        image_urls=[f"https://img/{i}.jpg" for i in range(5)],
+        max_tokens=100,
+    )
+    assert out == '{"ok": true}'
+    assert len(groq_calls) == 1
+    assert groq_calls[0]["model"] == "qwen/qwen3.8-27b"
+    assert "extra_body" not in groq_calls[0]
+    # 3 images + 1 text block = 4 content parts
+    assert len(groq_calls[0]["messages"][1]["content"]) == 4

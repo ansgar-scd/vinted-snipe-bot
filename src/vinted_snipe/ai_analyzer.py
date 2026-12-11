@@ -7,7 +7,7 @@ import logging
 import re
 from typing import Any
 
-from openai import APITimeoutError, InternalServerError, OpenAI, RateLimitError
+from openai import APITimeoutError, InternalServerError, NotFoundError, OpenAI, RateLimitError
 
 from vinted_snipe.config import AppConfig
 from vinted_snipe.models import (
@@ -80,20 +80,54 @@ PRIVATE_SELLER_CRITERIA = (
 
 
 class NvidiaVLAnalyzer:
-    """Calls NVIDIA 3.5 VL (OpenAI-compatible NIM endpoint) for multimodal jeans sniping."""
+    """Calls NVIDIA NIM & optional Groq Vision endpoints (OpenAI-compatible) with automatic fallback."""
 
-    def __init__(self, config: AppConfig, client: Any | None = None) -> None:
+    def __init__(self, config: AppConfig, client: Any | None = None, groq_client: Any | None = None) -> None:
         self.config = config
         self.model = config.secrets.nvidia_model
-        if client is not None:
-            self._client = client
-        else:
-            if not config.secrets.nvidia_api_key:
-                raise ValueError("NVIDIA_API_KEY is required for NvidiaVLAnalyzer.")
-            self._client = OpenAI(
+        self._backends: list[tuple[str, Any, str, int]] = []
+
+        nvidia_client = client
+        if nvidia_client is None and config.secrets.nvidia_api_key:
+            nvidia_client = OpenAI(
                 base_url=config.secrets.nvidia_base_url,
                 api_key=config.secrets.nvidia_api_key,
             )
+
+        g_client = groq_client
+        if g_client is None and config.secrets.groq_api_key:
+            g_client = OpenAI(
+                base_url=config.secrets.groq_base_url,
+                api_key=config.secrets.groq_api_key,
+            )
+
+        nvidia_entries: list[tuple[str, Any, str, int]] = []
+        if nvidia_client is not None:
+            seen_nv: list[str] = [config.secrets.nvidia_model]
+            for fb in config.ai.fallback_models:
+                if fb and fb not in seen_nv:
+                    seen_nv.append(fb)
+            for m in seen_nv:
+                nvidia_entries.append(("nvidia", nvidia_client, m, max(1, config.ai.max_images_per_item)))
+
+        groq_entries: list[tuple[str, Any, str, int]] = []
+        if g_client is not None:
+            seen_gq: list[str] = [config.secrets.groq_model]
+            for fb in config.ai.groq_fallback_models:
+                if fb and fb not in seen_gq:
+                    seen_gq.append(fb)
+            for m in seen_gq:
+                # Groq qwen3.8-27b accepts up to 3 images per request
+                max_imgs = min(3, max(1, config.ai.max_images_per_item)) if "qwen" in m.lower() else min(5, max(1, config.ai.max_images_per_item))
+                groq_entries.append(("groq", g_client, m, max_imgs))
+
+        if config.ai.primary_provider.strip().lower() == "groq":
+            self._backends = groq_entries + nvidia_entries
+        else:
+            self._backends = nvidia_entries + groq_entries
+
+        if not self._backends:
+            raise ValueError("At least one of NVIDIA_API_KEY or GROQ_API_KEY is required for Vision analysis.")
 
     def precheck_item(self, item: VintedItem) -> VisionPreCheckResult:
         """Stage 2: Fast anti-reseller & vibe/fit check before spending Tavily search credits."""
@@ -123,53 +157,54 @@ class NvidiaVLAnalyzer:
         return item.photo_urls[:limit]
 
     def _call_vision_model(self, prompt: str, image_urls: list[str], max_tokens: int) -> str:
-        content: list[dict[str, Any]] = []
-        for url in image_urls:
-            content.append({"type": "image_url", "image_url": {"url": url}})
-        content.append({"type": "text", "text": prompt})
-
-        models_to_try: list[str] = [self.model]
-        for fb in self.config.ai.fallback_models:
-            if fb and fb not in models_to_try:
-                models_to_try.append(fb)
-
         last_transient: Exception | None = None
-        for idx, model_id in enumerate(models_to_try):
+        for idx, (provider, client, model_id, max_imgs) in enumerate(self._backends):
+            content: list[dict[str, Any]] = [
+                {"type": "image_url", "image_url": {"url": url}} for url in image_urls[:max_imgs]
+            ]
+            content.append({"type": "text", "text": prompt})
+
+            kwargs: dict[str, Any] = {
+                "model": model_id,
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Du bist ein extrem strenger, analytischer Denim- & Vintage-Jeans-Scout. "
+                            "Antworte AUSSCHLIESSLICH mit einem validen JSON-Objekt ohne Markdown-Text drumherum."
+                        ),
+                    },
+                    {"role": "user", "content": content},
+                ],
+                "temperature": 0.2,
+                "top_p": 0.9,
+                "max_tokens": max_tokens,
+            }
+            if provider == "nvidia":
+                kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+
             try:
-                response = self._client.chat.completions.create(
-                    model=model_id,
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": (
-                                "Du bist ein extrem strenger, analytischer Denim- & Vintage-Jeans-Scout. "
-                                "Antworte AUSSCHLIESSLICH mit einem validen JSON-Objekt ohne Markdown-Text drumherum."
-                            ),
-                        },
-                        {"role": "user", "content": content},
-                    ],
-                    temperature=0.2,
-                    top_p=0.9,
-                    max_tokens=max_tokens,
-                    extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-                )
+                response = client.chat.completions.create(**kwargs)
                 msg_content = response.choices[0].message.content
                 if isinstance(msg_content, list):
                     text_parts = [p.get("text", "") for p in msg_content if isinstance(p, dict)]
                     return "\n".join(text_parts)
                 return str(msg_content or "")
-            except (RateLimitError, InternalServerError, APITimeoutError) as exc:
+            except (RateLimitError, InternalServerError, APITimeoutError, NotFoundError) as exc:
                 last_transient = exc
-                if idx + 1 < len(models_to_try):
+                if idx + 1 < len(self._backends):
+                    next_prov, _, next_model, _ = self._backends[idx + 1]
                     logger.warning(
-                        "NVIDIA model %s returned transient error (%s) — trying fallback %s",
+                        "Vision backend %s/%s failed (%s) — falling back to %s/%s",
+                        provider,
                         model_id,
                         type(exc).__name__,
-                        models_to_try[idx + 1],
+                        next_prov,
+                        next_model,
                     )
                     continue
 
-        raise AITransientError(f"All NVIDIA VL models failed with transient error: {last_transient}") from last_transient
+        raise AITransientError(f"All vision backends failed with transient error: {last_transient}") from last_transient
 
     def _build_precheck_prompt(self, item: VintedItem) -> str:
         return f"""Prüfe dieses Vinted-Herren-Jeans-Inserat anhand der beigefügten Fotos und Metadaten.

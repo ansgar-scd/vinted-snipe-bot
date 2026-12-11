@@ -174,7 +174,9 @@ pricing:
   target_price_max_eur: 30.0
 
 ai:
-  # Maximal so viele Produktfotos an NVIDIA 3.5 VL senden (spart Tokens & Latenz)
+  # Primaerer Vision-Provider: "nvidia" oder "groq" (der jeweils andere dient automatisch als Fallback, wenn Key gesetzt)
+  primary_provider: "nvidia"
+  # Maximal so viele Produktfotos senden (spart Tokens & Latenz, Groq Llama 4 max. 5)
   max_images_per_item: 5
   # Ab welchem Vibe-Score (nach Stage 2 Vision-Check) Tavily-Recherche gestartet wird
   min_vibe_score_for_research: 7
@@ -189,6 +191,8 @@ ai:
   # Automatische Fallback-VL-Modelle auf NVIDIA NIM bei 429/503
   fallback_models:
     - "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+  # Zusaetzliche Groq-Fallback-VL-Modelle (primaeres Groq-VL-Modell ist qwen/qwen3.8-27b via GROQ_MODEL)
+  groq_fallback_models: []
   # Wie lange markenspezifische Fake-Check-Infos aus Tavily lokal gecacht werden (Tage)
   brand_fake_cache_days: 365
 

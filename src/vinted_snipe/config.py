@@ -63,6 +63,7 @@ class PricingConfig(BaseModel):
 
 
 class AIConfig(BaseModel):
+    primary_provider: str = "nvidia"  # "nvidia" or "groq"
     max_images_per_item: int = 5
     min_vibe_score_for_research: int = 7
     min_alert_score: int = 8
@@ -72,6 +73,7 @@ class AIConfig(BaseModel):
     fallback_models: list[str] = Field(
         default_factory=lambda: ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"]
     )
+    groq_fallback_models: list[str] = Field(default_factory=list)
     brand_fake_cache_days: int = 30
 
 
@@ -89,6 +91,9 @@ class SecretsConfig(BaseModel):
     nvidia_api_key: str = ""
     nvidia_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    groq_api_key: str = ""
+    groq_model: str = "qwen/qwen3.8-27b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     tavily_api_key: str = ""
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
@@ -125,6 +130,9 @@ def load_config(config_path: str | Path = "config.yaml", env_path: str | Path | 
         nvidia_api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
         nvidia_model=os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b").strip(),
         nvidia_base_url=os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").strip(),
+        groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
+        groq_model=os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b").strip(),
+        groq_base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip(),
         tavily_api_key=os.getenv("TAVILY_API_KEY", "").strip(),
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
