@@ -277,5 +277,5 @@ def test_analyzer_falls_back_from_nvidia_to_groq_with_3_image_cap():
     assert len(groq_calls) == 1
     assert groq_calls[0]["model"] == "qwen/qwen3.8-27b"
     assert "extra_body" not in groq_calls[0]
-    # 3 images + 1 text block = 4 content parts
-    assert len(groq_calls[0]["messages"][1]["content"]) == 4
+    # 2 images + 1 text block = 3 content parts (stays under Groq 7k ITPM free-tier cap)
+    assert len(groq_calls[0]["messages"][1]["content"]) == 3

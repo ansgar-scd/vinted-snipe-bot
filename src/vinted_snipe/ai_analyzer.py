@@ -117,8 +117,8 @@ class NvidiaVLAnalyzer:
                 if fb and fb not in seen_gq:
                     seen_gq.append(fb)
             for m in seen_gq:
-                # Groq qwen3.8-27b accepts up to 3 images per request
-                max_imgs = min(3, max(1, config.ai.max_images_per_item)) if "qwen" in m.lower() else min(5, max(1, config.ai.max_images_per_item))
+                # Groq free tier for qwen3.8-27b has a 7,000 ITPM cap -> limit to 2 images (~4.8k tokens)
+                max_imgs = min(2, max(1, config.ai.max_images_per_item)) if "qwen" in m.lower() else min(5, max(1, config.ai.max_images_per_item))
                 groq_entries.append(("groq", g_client, m, max_imgs))
 
         if config.ai.primary_provider.strip().lower() == "groq":
