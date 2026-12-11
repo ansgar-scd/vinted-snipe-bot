@@ -180,8 +180,15 @@ ai:
   min_vibe_score_for_research: 7
   # Ab welchem Gesamt-Score (1-10) ein Telegram-Alert gesendet wird
   min_alert_score: 8
-  # Maximale Anzahl KI-Analysen pro Poll-Zyklus (Schutz vor Free-Tier-Spikes)
-  max_ai_calls_per_cycle: 8
+  # Maximale Anzahl KI-Analysen pro Poll-Zyklus (Schutz vor Free-Tier-429-Limits)
+  max_ai_calls_per_cycle: 4
+  # Pause zwischen einzelnen KI-Aufrufen (Sekunden) gegen RPM-Bursts
+  ai_call_delay_seconds: 4.0
+  # Basis-Cooldown (Sekunden) bei NVIDIA 429/503 (waechst exponentiell bis 600s)
+  ai_rate_limit_cooldown_seconds: 120
+  # Automatische Fallback-VL-Modelle auf NVIDIA NIM bei 429/503
+  fallback_models:
+    - "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
   # Wie lange markenspezifische Fake-Check-Infos aus Tavily lokal gecacht werden (Tage)
   brand_fake_cache_days: 365
 
@@ -191,5 +198,5 @@ storage:
 schedule:
   # Aktives Zeitfenster (24h-Format, 12 bis 22 Uhr = 12:00 bis 21:59 aktiv; ab 22:00 Pause)
   timezone: "Europe/Berlin"
-  active_start_hour: 12
-  active_end_hour: 22
+  active_start_hour: 6
+  active_end_hour: 23

@@ -7,7 +7,7 @@ import logging
 import re
 from typing import Any
 
-from openai import OpenAI
+from openai import APITimeoutError, InternalServerError, OpenAI, RateLimitError
 
 from vinted_snipe.config import AppConfig
 from vinted_snipe.models import (
@@ -18,6 +18,10 @@ from vinted_snipe.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class AITransientError(RuntimeError):
+    """Raised when NVIDIA NIM returns 429 RateLimitError or transient 5xx/timeout errors."""
 
 VIBE_AND_FIT_CRITERIA = (
     "Die gesuchte Stilrichtung entspricht der Jugend- und Straßenmode der späten 1990er- und "
@@ -124,28 +128,48 @@ class NvidiaVLAnalyzer:
             content.append({"type": "image_url", "image_url": {"url": url}})
         content.append({"type": "text", "text": prompt})
 
-        response = self._client.chat.completions.create(
-            model=self.model,
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "Du bist ein extrem strenger, analytischer Denim- & Vintage-Jeans-Scout. "
-                        "Antworte AUSSCHLIESSLICH mit einem validen JSON-Objekt ohne Markdown-Text drumherum."
-                    ),
-                },
-                {"role": "user", "content": content},
-            ],
-            temperature=0.2,
-            top_p=0.9,
-            max_tokens=max_tokens,
-            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-        )
-        msg_content = response.choices[0].message.content
-        if isinstance(msg_content, list):
-            text_parts = [p.get("text", "") for p in msg_content if isinstance(p, dict)]
-            return "\n".join(text_parts)
-        return str(msg_content or "")
+        models_to_try: list[str] = [self.model]
+        for fb in self.config.ai.fallback_models:
+            if fb and fb not in models_to_try:
+                models_to_try.append(fb)
+
+        last_transient: Exception | None = None
+        for idx, model_id in enumerate(models_to_try):
+            try:
+                response = self._client.chat.completions.create(
+                    model=model_id,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": (
+                                "Du bist ein extrem strenger, analytischer Denim- & Vintage-Jeans-Scout. "
+                                "Antworte AUSSCHLIESSLICH mit einem validen JSON-Objekt ohne Markdown-Text drumherum."
+                            ),
+                        },
+                        {"role": "user", "content": content},
+                    ],
+                    temperature=0.2,
+                    top_p=0.9,
+                    max_tokens=max_tokens,
+                    extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+                )
+                msg_content = response.choices[0].message.content
+                if isinstance(msg_content, list):
+                    text_parts = [p.get("text", "") for p in msg_content if isinstance(p, dict)]
+                    return "\n".join(text_parts)
+                return str(msg_content or "")
+            except (RateLimitError, InternalServerError, APITimeoutError) as exc:
+                last_transient = exc
+                if idx + 1 < len(models_to_try):
+                    logger.warning(
+                        "NVIDIA model %s returned transient error (%s) — trying fallback %s",
+                        model_id,
+                        type(exc).__name__,
+                        models_to_try[idx + 1],
+                    )
+                    continue
+
+        raise AITransientError(f"All NVIDIA VL models failed with transient error: {last_transient}") from last_transient
 
     def _build_precheck_prompt(self, item: VintedItem) -> str:
         return f"""Prüfe dieses Vinted-Herren-Jeans-Inserat anhand der beigefügten Fotos und Metadaten.

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from vinted_snipe.ai_analyzer import NvidiaVLAnalyzer
+from vinted_snipe.ai_analyzer import AITransientError, NvidiaVLAnalyzer
 from vinted_snipe.config import AppConfig, ScheduleConfig, load_config
 from vinted_snipe.local_filter import LocalFilter
 from vinted_snipe.models import SnipeAlert
@@ -123,9 +123,15 @@ class SnipePipeline:
                 continue
 
             # Stage 2: NVIDIA 3.5 VL Anti-Reseller + Vibe/Fit Pre-Check
+            if ai_calls > 0 and self.config.ai.ai_call_delay_seconds > 0:
+                time.sleep(self.config.ai.ai_call_delay_seconds)
             ai_calls += 1
             try:
                 precheck = self.analyzer.precheck_item(enriched)
+            except AITransientError:
+                # Immediately abort remaining AI calls in this cycle so we don't hammer 429/503;
+                # leave the item unseen so it will be processed once NVIDIA recovers.
+                raise
             except Exception:
                 logger.exception("Stage 2 precheck failed for item %s", enriched.item_id)
                 stats.errors += 1
@@ -176,6 +182,8 @@ class SnipePipeline:
                     precheck,
                     research if research is not None else TavilyResearchResult(),
                 )
+            except AITransientError:
+                raise
             except Exception:
                 logger.exception("Stage 3b final evaluation failed for item %s", enriched.item_id)
                 stats.errors += 1
@@ -340,6 +348,7 @@ def cli(argv: list[str] | None = None) -> int:
     )
 
     was_paused = False
+    consecutive_ai_transient_errors = 0
     try:
         while not stop_requested:
             if not args.once and not args.seed_only and not is_within_active_window(config.schedule):
@@ -363,6 +372,7 @@ def cli(argv: list[str] | None = None) -> int:
 
             try:
                 stats = pipeline.run_cycle()
+                consecutive_ai_transient_errors = 0
                 logger.info(
                     "Cycle complete | fetched=%d seen=%d local_rej=%d pre_rej=%d final_rej=%d alerted=%d deferred=%d errors=%d",
                     stats.fetched,
@@ -374,6 +384,23 @@ def cli(argv: list[str] | None = None) -> int:
                     stats.deferred,
                     stats.errors,
                 )
+            except AITransientError as exc:
+                consecutive_ai_transient_errors += 1
+                base_cd = max(30, config.ai.ai_rate_limit_cooldown_seconds)
+                cooldown = min(base_cd * (2 ** (consecutive_ai_transient_errors - 1)), 600)
+                logger.warning(
+                    "NVIDIA NIM rate-limited/unavailable (%s) — cooling down %ds (streak=%d)",
+                    exc,
+                    cooldown,
+                    consecutive_ai_transient_errors,
+                )
+                if args.once:
+                    return 1
+                slept = 0.0
+                while slept < cooldown and not stop_requested:
+                    time.sleep(1.0)
+                    slept += 1.0
+                continue
             except VintedRateLimitError as exc:
                 cooldown = min(config.vinted.max_backoff_seconds, 180)
                 logger.warning("Vinted rate-limited/blocked: %s — cooling down %ds", exc, cooldown)

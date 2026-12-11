@@ -66,7 +66,12 @@ class AIConfig(BaseModel):
     max_images_per_item: int = 5
     min_vibe_score_for_research: int = 7
     min_alert_score: int = 8
-    max_ai_calls_per_cycle: int = 8
+    max_ai_calls_per_cycle: int = 4
+    ai_call_delay_seconds: float = 4.0
+    ai_rate_limit_cooldown_seconds: int = 120
+    fallback_models: list[str] = Field(
+        default_factory=lambda: ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"]
+    )
     brand_fake_cache_days: int = 30
 
 

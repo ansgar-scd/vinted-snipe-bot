@@ -3,8 +3,10 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from vinted_snipe.ai_analyzer import extract_json_object
-from vinted_snipe.config import AppConfig, FilterConfig
+import pytest
+
+from vinted_snipe.ai_analyzer import AITransientError, extract_json_object
+from vinted_snipe.config import AIConfig, AppConfig, FilterConfig
 from vinted_snipe.local_filter import LocalFilter
 from vinted_snipe.main import SnipePipeline
 from vinted_snipe.models import (
@@ -70,6 +72,7 @@ def test_telegram_caption_formatting_and_escaping():
 def test_full_pipeline_funnels_items_and_deduplicates(tmp_path: Path):
     cfg = AppConfig(
         filters=FilterConfig(brand_ids=[45], max_price_eur=55.0, blacklist_keywords=["fake", "loch"]),
+        ai=AIConfig(ai_call_delay_seconds=0.0),
     )
     storage = SnipeStorage(tmp_path / "pipe.db")
 
@@ -191,5 +194,49 @@ def test_full_pipeline_funnels_items_and_deduplicates(tmp_path: Path):
         stats2 = pipeline.run_cycle()
         assert stats2.skipped_seen == 3
         assert stats2.alerted == 0
+    finally:
+        storage.close()
+
+
+def test_pipeline_aborts_cycle_on_ai_transient_error_without_marking_seen(tmp_path: Path):
+    cfg = AppConfig(
+        filters=FilterConfig(brand_ids=[45], max_price_eur=55.0),
+        ai=AIConfig(ai_call_delay_seconds=0.0),
+    )
+    storage = SnipeStorage(tmp_path / "transient.db")
+    item = VintedItem(
+        item_id=42,
+        title="Diesel Bootcut",
+        price_eur=30.0,
+        brand_id=45,
+        brand_title="Diesel",
+        size_title="W33",
+        status_id=6,
+        status_label="New with tags",
+        url="https://www.vinted.de/items/42",
+        photo_urls=["https://img.vinted.net/42.jpg"],
+    )
+    fake_vinted = SimpleNamespace(
+        fetch_newest_catalog_items=lambda page=1, filter_config=None: [item],
+        enrich_item_details=lambda it: it,
+    )
+
+    def _raise_transient(_it):
+        raise AITransientError("429 Too Many Requests")
+
+    fake_analyzer = SimpleNamespace(precheck_item=_raise_transient, final_evaluate_item=None)
+    pipeline = SnipePipeline(
+        config=cfg,
+        vinted=fake_vinted,
+        storage=storage,
+        local_filter=LocalFilter(cfg.filters),
+        analyzer=fake_analyzer,
+        researcher=None,
+        notifier=None,
+    )
+    try:
+        with pytest.raises(AITransientError):
+            pipeline.run_cycle()
+        assert not storage.is_seen(42)
     finally:
         storage.close()
