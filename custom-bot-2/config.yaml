@@ -1,0 +1,183 @@
+# ==============================================================================
+# Vinted Snipe Bot - Frei konfigurierbare Vorlage 2
+# ==============================================================================
+# Anleitung: Trage hier einfach ein, wofuer dieser Bot gedacht ist (Kategorie,
+# Marken, Preise, optionale Masse & deinen Stilanalyse-Prompt). Du musst keinen
+# Python-Code anfassen!
+
+bot:
+  # Name des Bots (erscheint in den Logs)
+  name: "Vinted Custom Snipe Bot 2"
+  # Artikeltyp, z. B. "Hoodie", "Zip-Jacke", "Sneaker", "Tasche", "Sweatshirt"
+  item_type: "HIER ARTIKELTYP EINTRAGEN (z. B. Hoodie / Jacke)"
+  # Kurzlabel fuer Telegram-Alerts, falls die Marke fehlt
+  telegram_fallback_label: "Artikel"
+  # Englisches Suchwort fuer Tavily Preis- & Fake-Recherche (z. B. "hoodie", "jacket", "bag")
+  tavily_item_keyword: "streetwear"
+  # Such-Suffix fuer Tavily Legit-Check
+  tavily_legit_check_suffix: "legit check how to spot fake tags stitching logo"
+
+vinted:
+  # Regionale Vinted-Domain (de, fr, it, nl, ...)
+  domain: "de"
+  # Vinted Katalog-IDs aus der URL ablesen: https://www.vinted.de/catalog?catalog[]=XXX
+  # Beispiel: [257] = Herren-Jeans, [2934, 2964] = Beanies
+  catalog_ids: []
+  # Optionale Vinted size_ids (leer lassen = alle Groessen)
+  size_ids: []
+  # Anzahl Inserate pro zentralem Poll (max. 96)
+  per_page: 96
+  # Basis-Abfrageintervall in Sekunden + zufaelliger Jitter (Anti-Block)
+  poll_interval_seconds: 60
+  poll_jitter_seconds: 25
+  session_max_age_minutes: 35
+  impersonate: "chrome"
+  max_backoff_seconds: 600
+  fetch_item_details: true
+  detail_delay_min_seconds: 1.2
+  detail_delay_max_seconds: 3.0
+
+filters:
+  # Vinted brand_ids aus der URL ablesen: ...&brand_ids[]=123&brand_ids[]=456
+  # Leer lassen = alle Marken durchlassen (zum Testen)
+  brand_ids: []
+
+  # Optional: zusaetzliche Markennamen (case-insensitive)
+  brand_names: []
+
+  # Preisrahmen in EUR (ohne Kaeuferschutz/Versand)
+  max_price_eur: 50.0
+  min_price_eur: 5.0
+
+  # Erlaubter Zustand: 6 = Neu mit Etikett, 1 = Neu ohne Etikett, 2 = Sehr gut, 3 = Gut
+  allowed_status_ids: [6, 1, 2]
+  allowed_status_labels:
+    - "new with tags"
+    - "neu mit etikett"
+    - "neuf avec étiquette"
+    - "nuovo con cartellino"
+    - "nieuw met prijskaartje"
+    - "new without tags"
+    - "neu ohne etikett"
+    - "neuf sans étiquette"
+    - "nuovo senza cartellino"
+    - "nieuw zonder prijskaartje"
+    - "very good"
+    - "sehr gut"
+    - "très bon état"
+    - "ottimo"
+    - "heel goed"
+
+  # Mehrsprachige Blacklist (DE, FR, IT, NL) gegen Maengel & Fakes (frei erweiterbar)
+  blacklist_keywords:
+    - "loch"
+    - "löcher"
+    - "loecher"
+    - "fleck"
+    - "flecken"
+    - "riss"
+    - "risse"
+    - "gerissen"
+    - "defekt"
+    - "beschädigt"
+    - "kaputt"
+    - "trou"
+    - "trous"
+    - "tache"
+    - "tâche"
+    - "déchirure"
+    - "déchiré"
+    - "abîmé"
+    - "défaut"
+    - "buco"
+    - "buchi"
+    - "macchia"
+    - "strappo"
+    - "danneggiato"
+    - "difetto"
+    - "gat"
+    - "gaten"
+    - "vlek"
+    - "scheur"
+    - "beschadigd"
+    - "kapot"
+    - "fake"
+    - "replica"
+    - "réplique"
+    - "replika"
+    - "fälschung"
+    - "contrefaçon"
+    - "falso"
+    - "nep"
+    - "imitation"
+    - "1:1"
+    - "pandabuy"
+    - "hacoo"
+    - "dhgate"
+    - "cnfans"
+    - "sugargoo"
+    - "style"
+    - "inspiriert"
+    - "inspired"
+
+  # Optionale einfache Reseller-Heuristik vor KI-Check (0 = deaktiviert)
+  max_seller_item_count: 50
+
+measurements:
+  # Auf true setzen und Wunschmasse in cm unter targets eintragen, falls fuer diese Kategorie relevant:
+  enabled: false
+  targets: {}
+    # Beispiel fuer Oberteile / Hoodies:
+    # "Brustweite (Achsel zu Achsel)": 60.0
+    # "Gesamtlaenge": 68.0
+  tolerance_cm: 2.5
+
+pricing:
+  # Ziel-Kaufpreisbereich fuer Lowball-Vorschlaege
+  target_price_min_eur: 10.0
+  target_price_max_eur: 35.0
+
+prompts:
+  system_role: >-
+    Du bist ein extrem strenger, analytischer Streetwear- & Vintage-Scout.
+    Antworte AUSSCHLIESSLICH mit einem validen JSON-Objekt ohne Markdown-Text drumherum.
+  # HIER DEINE GESUCHTE STILANALYSE & AUSSCHLUSSKRITERIEN EINTRAGEN:
+  vibe_and_fit_criteria: >-
+    HIER DEINE STILANALYSE EINTRAGEN: Beschreibe genau, welche Silhouette, Passform,
+    Materialien, Farben, Veredelungen und Details gesucht werden und welche
+    Ausschlusskriterien sofort zur Disqualifikation (vibe_score <= 4) fuehren.
+  authenticity_criteria: >-
+    Die visuelle Echtheitspruefung basiert auf Verarbeitung, Nahtbild, Materialqualitaet,
+    Typografie/Logos sowie Pflege- und Markenetiketten. Bewerte kritisch auf Fakes/Replikas.
+  private_seller_criteria: >-
+    Nur echte Privatverkaeufer durchlassen: Typische, unperfekte Alltags-/Handyfotos
+    (z. B. auf Bett, Teppich, Holzboden, Kleiderbuegel, leicht ungleichmaessiges Tageslicht),
+    offensichtlich privater Verkauf. Reseller STRIKT aussortieren: Professionelle Flatlays
+    (Beton-/Steinboden, Studiobeleuchtung, entfernter Hintergrund, Wasserzeichen,
+    'Vintage Archive' / 'Curated' Spam-Tags).
+  model_guess_example: "z. B. genaues Modell oder Kollektion"
+  missing_measurements_question: >-
+    Wenn wichtige Masse oder Groessenangaben fehlen, frage kurz und hoeflich danach.
+  overall_score_hint: >-
+    echter Privatverkaeufer + starker gesuchter Stil ohne Ausschlusskriterien + kein Fake-Risiko + plausible Passform + gutes Preis-Potenzial
+
+ai:
+  primary_provider: "nvidia"
+  max_images_per_item: 5
+  min_vibe_score_for_research: 7
+  min_alert_score: 8
+  max_ai_calls_per_cycle: 4
+  ai_call_delay_seconds: 4.0
+  ai_rate_limit_cooldown_seconds: 120
+  fallback_models:
+    - "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+  groq_fallback_models: []
+  brand_fake_cache_days: 365
+
+storage:
+  sqlite_path: "data/vinted_snipe.db"
+
+schedule:
+  timezone: "Europe/Berlin"
+  active_start_hour: 6
+  active_end_hour: 23

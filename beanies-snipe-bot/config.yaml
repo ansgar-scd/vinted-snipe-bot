@@ -1,0 +1,284 @@
+# Vinted Snipe Bot - Konfiguration (Beanies / Strickmuetzen)
+
+bot:
+  name: "Vinted Beanies Snipe Bot"
+  item_type: "Beanie / Strickmütze"
+  telegram_fallback_label: "Beanie"
+  tavily_item_keyword: "beanie"
+  tavily_legit_check_suffix: "legit check how to spot fake tags embroidery knit"
+
+vinted:
+  # Regionale Vinted-Domain (de, fr, it, nl, ...)
+  domain: "de"
+  # 2934 & 2964 = Beanies (Herren & Damen, zentraler Katalog-Stream)
+  catalog_ids: [2934, 2964]
+  # Beanies sind i. d. R. One-Size -> keine serverseitige Groessenbeschraenkung
+  size_ids: []
+  # Anzahl Inserate pro zentralem Poll (max. 96)
+  per_page: 96
+  # Basis-Abfrageintervall in Sekunden + zufaelliger Jitter (Anti-Block)
+  poll_interval_seconds: 60
+  poll_jitter_seconds: 25
+  # Nach wie vielen Minuten die Session/Cookies erneuert werden
+  session_max_age_minutes: 35
+  # TLS-Impersonation fuer curl_cffi ("chrome" nutzt stets das aktuellste Chrome-Profil)
+  impersonate: "chrome"
+  # Maximale Backoff-Zeit bei 401/403/429 in Sekunden
+  max_backoff_seconds: 600
+  # Detail-Abruf fuer vollstaendige Beschreibung & alle Fotos bei Vorfilter-Treffern
+  fetch_item_details: true
+  # Kurze Pause zwischen Detail-Abrufen (Sekunden)
+  detail_delay_min_seconds: 1.2
+  detail_delay_max_seconds: 3.0
+
+filters:
+  # Verifizierte Vinted brand_ids fuer deine 30 Wunschmarken (Skate, Snowboard, Moto, Techwear, Streetwear):
+  brand_ids:
+    - 518       # DC Shoes
+    - 13155     # DC
+    - 1391      # Etnies
+    - 48107     # Emerica
+    - 11469     # Burton
+    - 16201     # Analog (AG)
+    - 276551    # Forum (Forum Snowboards)
+    - 4197      # Special Blend
+    - 76216     # 686
+    - 10401     # Zoo York
+    - 13197     # Oakley
+    - 24693     # Fox Racing
+    - 3149      # Fox
+    - 34867     # Alpinestars
+    - 271883    # SHIFT (Shift Racing)
+    - 6955      # Dainese
+    - 117012    # Y-3 (Yohji Yamamoto)
+    - 6397426   # adidas x Y-3
+    - 200474    # Yohji Yamamoto
+    - 214088    # Evisu
+    - 335975    # XLARGE (X-Large)
+    - 274766    # Descente
+    - 291763    # Phenix
+    - 330213    # Goldwin
+    - 15457     # Salomon
+    - 209084    # Mammut
+    - 19387     # Rossignol
+    - 161       # Diesel
+    - 326054    # Maharishi
+    - 8715      # Umbro
+    - 8375709
+    - 283456
+    - 380247
+
+
+  # Fallback-Markennamen fuer Marken ohne eindeutige Vinted-brand_id (case-insensitive):
+  brand_names:
+    - "éS"
+    - "éS Footwear"
+    - "eS Footwear"
+    - "S&M Bikes"
+    - "S&M"
+    - "Shift Racing"
+    - "Forum Snowboards"
+    - "X-Large"
+
+  # Preisrahmen in EUR (ohne Kaeuferschutz/Versand)
+  max_price_eur: 35.0
+  min_price_eur: 3.0
+
+  # Erlaubter Zustand: 6 = Neu mit Etikett, 1 = Neu ohne Etikett, 2 = Sehr gut
+  # (Falls ausschliesslich Neu mit Etikett gewuenscht: auf [6] aendern)
+  allowed_status_ids: [6]
+  allowed_status_labels:
+    - "new with tags"
+    - "neu mit etikett"
+    - "neuf avec étiquette"
+    - "nuovo con cartellino"
+    - "nieuw met prijskaartje"
+    - "new without tags"
+    - "neu ohne etikett"
+    - "neuf sans étiquette"
+    - "nuovo senza cartellino"
+    - "nieuw zonder prijskaartje"
+    - "very good"
+    - "sehr gut"
+    - "très bon état"
+    - "ottimo"
+    - "heel goed"
+
+  # Mehrsprachige Blacklist (DE, FR, IT, NL) gegen Maengel, Ausschluss-Features & Fakes
+  blacklist_keywords:
+    # Deutsch - Maengel & Beanie-Ausschlusskriterien
+    - "loch"
+    - "löcher"
+    - "loecher"
+    - "fleck"
+    - "flecken"
+    - "riss"
+    - "risse"
+    - "gerissen"
+    - "defekt"
+    - "beschädigt"
+    - "kaputt"
+    - "verfilzt"
+    - "eingelaufen"
+    - "ausgeleiert"
+    - "bommel"
+    - "pompon"
+    - "pom-pom"
+    - "pom pom"
+    - "quaste"
+    - "ohrenklappen"
+    - "kinder"
+    - "kindermütze"
+    - "baby"
+    - "junior"
+    # Franzoesisch - Maengel & Ausschluesse
+    - "trou"
+    - "trous"
+    - "tache"
+    - "tâche"
+    - "taches"
+    - "tâches"
+    - "déchirure"
+    - "déchiré"
+    - "abîmé"
+    - "défaut"
+    - "enfant"
+    - "bébé"
+    # Italienisch - Maengel & Ausschluesse
+    - "buco"
+    - "buchi"
+    - "macchia"
+    - "macchie"
+    - "strappo"
+    - "strappato"
+    - "danneggiato"
+    - "difetto"
+    - "bambino"
+    - "bambini"
+    # Niederlaendisch - Maengel & Ausschluesse
+    - "gat"
+    - "gaten"
+    - "vlek"
+    - "vlekken"
+    - "scheur"
+    - "gescheurd"
+    - "beschadigd"
+    - "kapot"
+    # Fake / Replica Begriffe (mehrsprachig)
+    - "fake"
+    - "replica"
+    - "réplique"
+    - "replika"
+    - "fälschung"
+    - "contrefaçon"
+    - "falso"
+    - "nep"
+    - "imitation"
+    - "1:1"
+    - "pandabuy"
+    - "hacoo"
+    - "dhgate"
+    - "cnfans"
+    - "sugargoo"
+    - "style"
+    - "inspiriert"
+    - "inspired"
+
+  # Optionale einfache Reseller-Heuristik vor KI-Check (0 = deaktiviert)
+  max_seller_item_count: 50
+
+measurements:
+  # Bei Beanies nicht ueber feste cm-Tabellen noetig (visueller Proportions-Check aktiv)
+  enabled: false
+  targets: {}
+  tolerance_cm: 2.0
+
+pricing:
+  target_price_min_eur: 5.0
+  target_price_max_eur: 25.0
+
+prompts:
+  system_role: >-
+    Du bist ein extrem strenger, analytischer Streetwear- & Vintage-Beanie-Scout.
+    Antworte AUSSCHLIESSLICH mit einem validen JSON-Objekt ohne Markdown-Text drumherum.
+  vibe_and_fit_criteria: >-
+    Die gesuchte Strickmütze entspricht der zeitgenössischen jugendlichen Straßenmode (Jahr 2026)
+    mit Rückgriff auf die urbane Jugend-, Musik- und Rollbrett-Kultur der späten 1990er und frühen
+    2000er Jahre und erzeugt eine schmale, geschlossene sowie bündige Schädelform ohne seitlichen
+    Stoffüberstand und ohne voluminösen Randwulst. Geometrisch erfüllt sie die Vorgaben bei einer
+    eng kopfanliegenden Grundform mit einem Höhe-zu-Breite-Verhältnis von etwa 1:1 bis 1,2:1, wobei
+    die Krone direkt am Schädel anliegt oder maximal leicht gestaucht nach oben absteht, ohne nach
+    hinten abzukippen. Die Bauweise ist zwingend umschlaglos mit einem flachen, einfachen Strick-
+    oder Saumabschluss ohne umgeklappte Stofflage. Die Mütze sitzt tief auf dem Kopf, sodass die
+    Unterkante direkt über oder auf den Augenbrauen und deutlich unterhalb der Stirn-Haar-Linie
+    endet und die Ohren mindestens zur Hälfte bis vollständig bedeckt. Das Material besteht aus
+    gleichmäßigem Feinstrick (glatt rechts), feinem bis mittlerem Rippstrick oder einem feinen
+    Waffelmuster mit flacher, formstabiler Oberfläche ohne voluminöse Erhebungen. Farblich weist
+    sie eine kontrastreiche zweifarbige Gestaltung, vollflächige Musterungen wie Tarnmuster,
+    Streifen oder grafische Flächen oder eine einfarbige Basis in Weiß, Schwarz, Grau oder
+    Erdtönen auf. Zulässige Veredelungen sind ausschließlich großflächige, direkt in den Strick
+    eingearbeitete Grafiken (Einstrickmuster), vollflächige Textilaufdrucke (teilweise mit
+    verwaschener Optik) oder markante, direkt auf den Stoff aufgebrachte Schriftzug-Stickereien im
+    unteren Rand- oder Seitenbereich. Sofort als nicht erfüllt aussortiert wird jede Strickmütze,
+    die mindestens eines der folgenden Ausschlusskriterien aufweist: einen umgeklappten unteren
+    Stoffrand beliebiger Breite, Anbauteile wie Bommel, Quasten, Schirme, Ohrenklappen, Kordeln
+    oder angenähte Tierohren, eine stark verlängerte und schlaff nach hinten oder zur Seite
+    abfallende Krone, einen hohen Sitz deutlich oberhalb der Ohren oder weit hinter der
+    Stirn-Haar-Linie, Grobstrick mit sehr dicken Maschen, Zopfmuster, Noppenmuster oder stark
+    flauschige und langhaarige Oberflächen sowie aufgenähte Fremd-Applikationen wie quadratische
+    oder rechteckige Webetiketten, Kunstleder-Aufnäher, Metallplaketten oder Strassbesatz.
+  authenticity_criteria: >-
+    Die visuelle Echtheitsprüfung einer Marken-Beanie bzw. Strickmütze basiert auf vier objektiv
+    prüfbaren Kriterien: Strickqualität und Maschenbild, Veredelung (Einstrickmuster/Jacquard,
+    Stickerei oder Druck), Typografie & Logos sowie Pflege- und Markenetiketten im Inneren.
+    Originale zeigen gleichmäßige Maschendichte ohne schiefe oder verzogene Kronennähte,
+    saubere Abnäher am Scheitel, dichte und präzise konturierte Stickereien ohne lose
+    Verbindungsfäden oder unsaubere Buchstabenabstände sowie gestochen scharf gedruckte bzw.
+    sauber gewebte Innenetiketten mit fehlerfreier Rechtschreibung, korrektem Markenlogo und
+    plausiblen Material- und Herkunftsangaben.
+  private_seller_criteria: >-
+    Nur echte Privatverkäufer durchlassen: Typische, unperfekte Alltags-/Handyfotos
+    (z. B. auf Bett, Teppich, Holzboden, Tisch, leicht ungleichmäßiges Tageslicht),
+    offensichtlich privater Verkauf (z. B. Fehlkauf, Schrankleiche oder aus eigenem Besitz).
+    Reseller STRIKT aussortieren: Professionelle Flatlays (z. B. auf Beton-/Steinboden,
+    Studiobeleuchtung, perfekt symmetrisch drapiert/bearbeitet, entfernter Hintergrund,
+    Wasserzeichen, professionelle Vintage-Shop-Ästhetik) oder offensichtliche gewerbliche
+    Reseller-Accounts/Texte ('Vintage Archive', 'Curated', 'Y2K Grunge Opium Archive' Spam-Tags).
+  model_guess_example: "z. B. 'Oakley Script Beanie' oder 'Burton Waffle Beanie'"
+  missing_measurements_question: >-
+    -
+  overall_score_hint: >-
+    echter Privatverkäufer + umschlaglose 90s/Y2K-Beanie exakt nach Stilanalyse ohne
+    Ausschlusskriterien + kein Fake-Risiko + gutes Preis-Potenzial
+
+ai:
+  # Primaerer Vision-Provider: "nvidia" oder "groq" (der jeweils andere dient automatisch als Fallback, wenn Key gesetzt)
+  primary_provider: "nvidia"
+  # Maximal so viele Produktfotos senden (spart Tokens & Latenz, Groq Llama 4 max. 5)
+  max_images_per_item: 5
+  # Ab welchem Vibe-Score (nach Stage 2 Vision-Check) Tavily-Recherche gestartet wird
+  min_vibe_score_for_research: 7
+  # Ab welchem Gesamt-Score (1-10) ein Telegram-Alert gesendet wird
+  min_alert_score: 8
+  # Maximale Anzahl KI-Analysen pro Poll-Zyklus (Schutz vor Free-Tier-429-Limits)
+  max_ai_calls_per_cycle: 4
+  # Pause zwischen einzelnen KI-Aufrufen (Sekunden) gegen RPM-Bursts
+  ai_call_delay_seconds: 4.0
+  # Basis-Cooldown (Sekunden) bei NVIDIA 429/503 (waechst exponentiell bis 600s)
+  ai_rate_limit_cooldown_seconds: 120
+  # Automatische Fallback-VL-Modelle auf NVIDIA NIM bei 429/503
+  fallback_models:
+    - "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+  # Zusaetzliche Groq-Fallback-VL-Modelle (primaeres Groq-VL-Modell ist qwen/qwen3.8-27b via GROQ_MODEL)
+  groq_fallback_models: []
+  # Wie lange markenspezifische Fake-Check-Infos aus Tavily lokal gecacht werden (Tage)
+  brand_fake_cache_days: 365
+
+storage:
+  sqlite_path: "data/vinted_snipe.db"
+
+schedule:
+  # Aktives Zeitfenster (24h-Format)
+  timezone: "Europe/Berlin"
+  active_start_hour: 6
+  active_end_hour: 23
